@@ -106,8 +106,8 @@ const server=http.createServer(async(req,res)=>{
     } else story='Ни одной активной линии! Барабаны решили, что сегодня ты спонсор Ворошилы.';
     p.balance+=win;p.spins++;p.onlineAt=Date.now();
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
-    // Bonus trigger is checked only when 4+ Vорошило symbols appear. Each qualifying spin independently has a 1-in-20 chance; consecutive triggers are possible.
-    const bonusOffer=!result.jackpot&&voroshiloCount>=4&&randomInt(20)===0;
+    // Бонус запускается гарантированно при 3 или более Ворошилках на всём поле.
+    const bonusOffer=voroshiloCount>=3;
     if(bonusOffer){p.pendingBonus={bet,triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! УДАЧА УЛЫБНУЛАСЬ — БОНУСНЫЙ РАУНД! ВЫБИРАЙ СТОПКУ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,state:snapshot(room)});
