@@ -47,14 +47,14 @@ function evaluateLines(grid, activeLines){
  return wins;
 }
 function makeSpin(activeLines){
- // Fixed probability per spin: 1% jackpot, 29% ordinary win, 70% loss.
+ // Fixed probability per spin: 1% jackpot + 24% ordinary win = 25% win, 75% loss.
  const draw=randomInt(100);
  const grid=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
  if(draw===0){
   grid[1]=Array(5).fill('voroshilo');
   return {grid,jackpot:true,wins:[{line:1,symbol:'voroshilo',count:5}],win:true};
  }
- if(draw<=29){
+ if(draw<=24){
   const lineIndex=randomInt(activeLines), path=PAYLINES[lineIndex];
   const symbol=SYMBOLS[randomInt(SYMBOLS.length)];
   const count=3+randomInt(3);
