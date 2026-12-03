@@ -119,7 +119,8 @@ const server=http.createServer(async(req,res)=>{
     let win=0,multiplier=0,story='';
     if(hasCognac&&pick===winningStack){multiplier=2+randomInt(39);win=bonusBet*multiplier;p.balance+=win;story=`ВОРОШИЛО: «ВОТ ЭТО НАЛИВ! ${multiplier}× К СТАВКЕ! ЗЕЛЕНКОВ, НЕ ТРОГАЙ ЭТУ БУТЫЛКУ — ОНА ТЕПЕРЬ ИСТОРИЧЕСКАЯ!» +${win} фишек!`;addEvent(room,`${p.name} нашёл хороший коньяк в бонусе: x${multiplier}, +${win} фишек!`);}
     else {story=hasCognac?'ВОРОШИЛО: «Эх, не та стопка! Тут сок. Коньяк был в соседней жизни. Зато витамин С — бесплатно!»':'ВОРОШИЛО: «Три стопки, три надежды… А внутри сок! Зеленков, кто опять коньяк на склад не завёз?!»';addEvent(room,`${p.name} открыл бонусную стопку — сок. Ворошило шутит.`);}
-    return json(res,200,{win,multiplier,won:win>0,story,state:snapshot(room)});
+    const revealed=Array.from({length:3},(_,i)=>hasCognac&&i===winningStack?'cognac':'juice');
+    return json(res,200,{win,multiplier,won:win>0,story,revealed,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='bonus'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});if(p.bonusUsed)return json(res,400,{error:'Бонус уже использован.'});p.bonusUsed=true;p.balance+=250;addEvent(room,`${p.name} получил бонус +250 фишек.`);return json(res,200,{state:snapshot(room)});
