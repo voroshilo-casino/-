@@ -6,6 +6,9 @@ const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
 const SYMBOLS = ['monkey','banana','strawberry','armagnac','crown','gold','zelenkov','voroshilo'];
+// Ворошило — редкий символ: около 3,4% случайных выпадений вместо 12,5%.
+const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','crown','crown','crown','crown','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','voroshilo'];
+const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
 const PAYOUTS = { monkey:{3:3,4:7,5:15}, banana:{3:4,4:8,5:16}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, crown:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, voroshilo:{3:0,4:0,5:0} };
 const FALLBACK_NAMES = ['Ворошило','Зеленков','Серёга_Золото','Клубнички','Мама_Денег','ПивнойБрат','Ярославль'];
 const json = (res, code, data) => { res.writeHead(code, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}); res.end(JSON.stringify(data)); };
@@ -49,14 +52,14 @@ function evaluateLines(grid, activeLines){
 function makeSpin(activeLines){
  // Fixed probability per spin: 1% jackpot + 24% ordinary win = 25% win, 75% loss.
  const draw=randomInt(100);
- const grid=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
+ const grid=Array.from({length:3},()=>Array.from({length:5},()=>randomSymbol()));
  if(draw===0){
   grid[1]=Array(5).fill('voroshilo');
   return {grid,jackpot:true,wins:[{line:1,symbol:'voroshilo',count:5}],win:true};
  }
  if(draw<=24){
   const lineIndex=randomInt(activeLines), path=PAYLINES[lineIndex];
-  const symbol=SYMBOLS[randomInt(SYMBOLS.length)];
+  const symbol=randomSymbol();
   const count=3+randomInt(3);
   for(let c=0;c<count;c++) grid[path[c]][c]=symbol;
   // Remove accidental wins on other active lines from random filler, then restore target line.
@@ -65,7 +68,7 @@ function makeSpin(activeLines){
  }
  // A losing result must not contain a payable active line.
  for(let attempt=0;attempt<300;attempt++){
-  const candidate=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
+  const candidate=Array.from({length:3},()=>Array.from({length:5},()=>randomSymbol()));
   if(evaluateLines(candidate,activeLines).length===0) return {grid:candidate,jackpot:false,wins:[],win:false};
  }
  const fallback=[['monkey','banana','strawberry','armagnac','crown'],['gold','zelenkov','voroshilo','monkey','banana'],['strawberry','armagnac','crown','gold','zelenkov']];
@@ -113,9 +116,9 @@ const server=http.createServer(async(req,res)=>{
      story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3? ВЫБЕРИ ОДНУ ИЗ ДВУХ ЛИАН!`;
     }
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
-    // Бонус Ворошилки стал заметно реже: при 3+ символах шанс предложения только 20%.
-    // Джекпот за 5 Ворошилок остаётся отдельной выплатой и не меняется.
-    const bonusOffer=!result.jackpot && voroshiloCount>=3 && randomInt(5)===0;
+    // Бонус Ворошилки всегда запускается при 3+ символах. Редкость регулируется
+    // вероятностью самого символа, а не случайным отказом в бонусе.
+    const bonusOffer=voroshiloCount>=3;
     if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,state:snapshot(room)});
