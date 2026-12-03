@@ -24,29 +24,51 @@ function staticFile(req,res){
  const ext=path.extname(file);const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml'};
  res.writeHead(200,{'content-type':types[ext]||'application/octet-stream','cache-control':'no-store'});res.end(data);});
 }
-function makeSpin(){
- // Exactly 1 in 100 outcomes is the jackpot; 29 ordinary wins + 70 losses.
+const PAYLINES = [
+ [1,1,1,1,1], // 1 middle
+ [0,0,0,0,0], // 2 top
+ [2,2,2,2,2], // 3 bottom
+ [0,1,2,1,0], // 4 V
+ [2,1,0,1,2], // 5 inverted V
+ [0,0,1,2,2], // 6 down slope
+ [2,2,1,0,0], // 7 up slope
+ [1,0,0,0,1], // 8 cap
+ [1,2,2,2,1]  // 9 cup
+];
+function evaluateLines(grid, activeLines){
+ const wins=[];
+ for(let i=0;i<activeLines;i++){
+  const path=PAYLINES[i], symbol=grid[path[0]][0];
+  let count=1;
+  while(count<5 && grid[path[count]][count]===symbol) count++;
+  if(count>=3) wins.push({line:i+1,symbol,count});
+ }
+ return wins;
+}
+function makeSpin(activeLines){
+ // Fixed probability per spin: 1% jackpot, 29% ordinary win, 70% loss.
  const draw=randomInt(100);
+ const grid=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
  if(draw===0){
-   const grid=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
-   grid[1]=Array(5).fill('voroshilo');
-   return {grid,win:true,jackpot:true,row:1,symbol:'voroshilo'};
+  grid[1]=Array(5).fill('voroshilo');
+  return {grid,jackpot:true,wins:[{line:1,symbol:'voroshilo',count:5}],win:true};
  }
  if(draw<=29){
-   const grid=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
-   const row=randomInt(3), symbol=SYMBOLS[randomInt(SYMBOLS.length)];
-   const count=3+randomInt(3);
-   const cols=[0,1,2,3,4].sort(()=>Math.random()-.5).slice(0,count);
-   cols.forEach(c=>grid[row][c]=symbol);
-   return {grid,win:true,jackpot:false,row,symbol};
+  const lineIndex=randomInt(activeLines), path=PAYLINES[lineIndex];
+  const symbol=SYMBOLS[randomInt(SYMBOLS.length)];
+  const count=3+randomInt(3);
+  for(let c=0;c<count;c++) grid[path[c]][c]=symbol;
+  // Remove accidental wins on other active lines from random filler, then restore target line.
+  const wins=evaluateLines(grid,activeLines);
+  return {grid,jackpot:false,wins,win:wins.length>0};
  }
- let grid;
- for(let attempt=0;attempt<100;attempt++){
-   grid=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
-   const hasLine=grid.some(row=>SYMBOLS.some(sym=>row.filter(x=>x===sym).length>=3));
-   if(!hasLine)return {grid,win:false,jackpot:false};
+ // A losing result must not contain a payable active line.
+ for(let attempt=0;attempt<300;attempt++){
+  const candidate=Array.from({length:3},()=>Array.from({length:5},()=>SYMBOLS[randomInt(SYMBOLS.length)]));
+  if(evaluateLines(candidate,activeLines).length===0) return {grid:candidate,jackpot:false,wins:[],win:false};
  }
- return {grid:[['monkey','banana','strawberry','armagnac','crown'],['gold','zelenkov','voroshilo','monkey','banana'],['strawberry','armagnac','crown','gold','zelenkov']],win:false,jackpot:false};
+ const fallback=[['monkey','banana','strawberry','armagnac','crown'],['gold','zelenkov','voroshilo','monkey','banana'],['strawberry','armagnac','crown','gold','zelenkov']];
+ return {grid:fallback,jackpot:false,wins:[],win:false};
 }
 
 const server=http.createServer(async(req,res)=>{
@@ -70,13 +92,20 @@ const server=http.createServer(async(req,res)=>{
    }
    if(req.method==='POST'&&action==='spin'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден. Зайди в комнату заново.'});
-    const bet=Math.max(10,Math.min(100,Math.floor(Number(data.bet)||10)));if(p.balance<bet)return json(res,400,{error:'Не хватает виртуальных фишек.'});
+    const activeLines=[1,3,5,7,9].includes(Number(data.lines))?Number(data.lines):5;
+    const lineBet=Math.max(1,Math.min(100,Math.floor(Number(data.betPerLine)||10)));
+    const bet=lineBet*activeLines;
+    if(p.balance<bet)return json(res,400,{error:`Не хватает фишек. Нужно ${bet} (${lineBet} × ${activeLines} линий).`});
     p.balance-=bet;room.jackpot+=Math.max(1,Math.floor(bet/5));
-    const result=makeSpin();let win=0,story='Мимо! Обезьянки утащили удачу. Следующий прокрут?';
-    if(result.jackpot){win=room.jackpot;room.jackpot=5000;story='ВОРОШИЛО: «ТАК, СТОП! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ПРИШЁЛ ЗА СВОИМ! ЗАБИРАЙ ДЖЕКПОТ, ПОКА ЗЕЛЕНКОВ НЕ ПЕРЕДУМАЛ!»';}
-    else if(result.win){const count=result.grid[result.row].filter(x=>x===result.symbol).length;const mult=count===5?15:count===4?7:3;win=bet*mult;story=`${count} символа «${result.symbol}» на линии! Ворошило одобряет: +${win} фишек.`;}
-    p.balance+=win;p.spins++;p.onlineAt=Date.now();addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек.`);
-    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,state:snapshot(room)});
+    const result=makeSpin(activeLines);let win=0,story='';
+    if(result.jackpot){win=room.jackpot;room.jackpot=5000;story='ВОРОШИЛО: «ТАК, ТИХО! БАРАБАНЫ, НЕ ПАДАТЬ! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ЗАШЁЛ ЗА СВОИМ! ДЖЕКПОТ ТВОЙ, ПОКА ЗЕЛЕНКОВ НЕ ВЫЗВАЛ БУХГАЛТЕРА!»';}
+    else if(result.wins.length){
+      const totalMult=result.wins.reduce((sum,w)=>sum+(w.count===5?15:w.count===4?7:3),0);
+      win=lineBet*totalMult;
+      story=`ЛИНИИ ${result.wins.map(w=>w.line).join(', ')}! ${result.wins.map(w=>`${w.count} × ${w.symbol}`).join(' / ')}. Выплата: +${win} фишек!`;
+    } else story='Ни одной активной линии! Барабаны решили, что сегодня ты спонсор Ворошилы.';
+    p.balance+=win;p.spins++;p.onlineAt=Date.now();addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).`);
+    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='bonus'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});if(p.bonusUsed)return json(res,400,{error:'Бонус уже использован.'});p.bonusUsed=true;p.balance+=250;addEvent(room,`${p.name} получил бонус +250 фишек.`);return json(res,200,{state:snapshot(room)});
