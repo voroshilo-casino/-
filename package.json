@@ -1,8 +1,8 @@
 {
-  "name": "voroshilo-casino",
-  "version": "2.0.0",
-  "description": "Дружеский слот 5x3 с комнатами до 7 игроков и виртуальными фишками",
-  "main": "server.js",
-  "scripts": {"start": "node server.js"},
-  "engines": {"node": ">=18"}
+  "name": "voroshilo-kazino-friends",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Бесплатная браузерная слот-игра для компании до 7 игроков",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
 }
