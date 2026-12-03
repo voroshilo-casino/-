@@ -6,12 +6,13 @@ const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
 const SYMBOLS = ['monkey','banana','strawberry','armagnac','crown','gold','zelenkov','voroshilo'];
+const PAYOUTS = { monkey:{3:3,4:7,5:15}, banana:{3:4,4:8,5:16}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, crown:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, voroshilo:{3:0,4:0,5:0} };
 const FALLBACK_NAMES = ['Ворошило','Зеленков','Серёга_Золото','Клубнички','Мама_Денег','ПивнойБрат','Ярославль'];
 const json = (res, code, data) => { res.writeHead(code, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}); res.end(JSON.stringify(data)); };
 function body(req){ return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e6) reject(new Error('too large'));});req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch(e){reject(e);}});}); }
 function cleanName(s){return String(s||'Игрок').trim().replace(/[<>\u0000-\u001f]/g,'').slice(0,20)||'Игрок';}
 function snapshot(room){
- const players=[...room.players.values()].map(p=>({id:p.id,name:p.name,balance:p.balance,spins:p.spins,bonusUsed:p.bonusUsed,pendingBonus:!!p.pendingBonus,pendingBonusMode:p.pendingBonus?.mode||null,onlineAt:p.onlineAt})).sort((a,b)=>b.balance-a.balance);
+ const players=[...room.players.values()].map(p=>({id:p.id,name:p.name,balance:p.balance,spins:p.spins,bonusUsed:p.bonusUsed,pendingBonus:!!p.pendingBonus,pendingBonusMode:p.pendingBonus?.mode||null,pendingGreenRisk:!!p.pendingGreenRisk,pendingGreenRiskMode:p.pendingGreenRisk?.mode||null,onlineAt:p.onlineAt})).sort((a,b)=>b.balance-a.balance);
  return {code:room.code,players,jackpot:room.jackpot,events:room.events.slice(0,15),createdAt:room.createdAt};
 }
 function roomFor(code){return rooms.get(String(code||'').toUpperCase());}
@@ -77,57 +78,90 @@ const server=http.createServer(async(req,res)=>{
  try{
   if(req.method==='POST'&&url.pathname==='/api/rooms'){
    const data=await body(req);let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
-   const room={code,players:new Map(),jackpot:5000,events:[],createdAt:Date.now()};
-   const p={id:randomUUID(),name:cleanName(data.name),balance:1000,spins:0,bonusUsed:false,pendingBonus:null,onlineAt:Date.now()};room.players.set(p.id,p);rooms.set(code,room);addEvent(room,`${p.name} создал комнату. До 7 игроков!`);
+   const room={code,players:new Map(),jackpot:10000,events:[],createdAt:Date.now()};
+   const p={id:randomUUID(),name:cleanName(data.name),balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,onlineAt:Date.now()};room.players.set(p.id,p);rooms.set(code,room);addEvent(room,`${p.name} создал комнату. До 7 игроков!`);
    return json(res,201,{playerId:p.id,state:snapshot(room)});
   }
-  const m=url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)(?:\/(join|spin|bonus|bonus-pick|bonus-choice))?$/i);
+  const m=url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)(?:\/(join|spin|bonus|bonus-pick|bonus-choice|green-choice|green-pick))?$/i);
   if(m){const code=m[1].toUpperCase(),action=m[2],room=roomFor(code);if(!room)return json(res,404,{error:'Комната не найдена. Проверь код.'});
    if(req.method==='GET'&&!action)return json(res,200,{state:snapshot(room)});
    if(req.method==='POST'&&action==='join'){
     const data=await body(req),name=cleanName(data.name);let old=[...room.players.values()].find(p=>p.name.toLowerCase()===name.toLowerCase());
     if(old){old.onlineAt=Date.now();return json(res,200,{playerId:old.id,state:snapshot(room),reconnected:true});}
     if(room.players.size>=7)return json(res,409,{error:'Комната заполнена: максимум 7 игроков.'});
-    const p={id:randomUUID(),name,balance:1000,spins:0,bonusUsed:false,pendingBonus:null,onlineAt:Date.now()};room.players.set(p.id,p);addEvent(room,`${name} присоединился к игре.`);return json(res,201,{playerId:p.id,state:snapshot(room)});
+    const p={id:randomUUID(),name,balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,onlineAt:Date.now()};room.players.set(p.id,p);addEvent(room,`${name} присоединился к игре.`);return json(res,201,{playerId:p.id,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='spin'){
-    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден. Зайди в комнату заново.'});if(p.pendingBonus)return json(res,409,{error:'Сначала выбери стопку в бонусном раунде!'});
+    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден. Зайди в комнату заново.'});if(p.pendingBonus||p.pendingGreenRisk)return json(res,409,{error:'Сначала заверши бонусный выбор!'});
     const activeLines=[1,3,5,7,9].includes(Number(data.lines))?Number(data.lines):5;
     const lineBet=Math.max(1,Math.min(100,Math.floor(Number(data.betPerLine)||10)));
     const bet=lineBet*activeLines;
     if(p.balance<bet)return json(res,400,{error:`Не хватает фишек. Нужно ${bet} (${lineBet} × ${activeLines} линий).`});
     p.balance-=bet;room.jackpot+=Math.max(1,Math.floor(bet/5));
-    const result=makeSpin(activeLines);let win=0,story='';
-    if(result.jackpot){win=room.jackpot;room.jackpot=5000;story='ВОРОШИЛО: «ТАК, ТИХО! БАРАБАНЫ, НЕ ПАДАТЬ! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ЗАШЁЛ ЗА СВОИМ! ДЖЕКПОТ ТВОЙ, ПОКА ЗЕЛЕНКОВ НЕ ВЫЗВАЛ БУХГАЛТЕРА!»';}
+    const result=makeSpin(activeLines);if(result.wins.some(w=>w.symbol==='voroshilo'&&w.count===5))result.jackpot=true;let win=0,story='';
+    if(result.jackpot){win=room.jackpot;room.jackpot=10000;story='ВОРОШИЛО: «ТАК, ТИХО! БАРАБАНЫ, НЕ ПАДАТЬ! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ЗАШЁЛ ЗА СВОИМ! ДЖЕКПОТ ТВОЙ, ПОКА ЗЕЛЕНКОВ НЕ ВЫЗВАЛ БУХГАЛТЕРА!»';}
     else if(result.wins.length){
-      const totalMult=result.wins.reduce((sum,w)=>sum+(w.count===5?15:w.count===4?7:3),0);
+      const payableWins=result.wins.filter(w=>w.symbol!=='voroshilo');
+      const totalMult=payableWins.reduce((sum,w)=>sum+(PAYOUTS[w.symbol]?.[w.count]||0),0);
       win=lineBet*totalMult;
-      story=`ЛИНИИ ${result.wins.map(w=>w.line).join(', ')}! ${result.wins.map(w=>`${w.count} × ${w.symbol}`).join(' / ')}. Выплата: +${win} фишек!`;
+      story=payableWins.length?`ЛИНИИ ${payableWins.map(w=>w.line).join(', ')}! ${payableWins.map(w=>`${w.count} × ${w.symbol} (×${PAYOUTS[w.symbol][w.count]})`).join(' / ')}. Выплата: +${win} фишек!`:`ВОРОШИЛКИ НА ЛИНИИ! Бонусный шанс уже проверяется…`;
     } else story='Ни одной активной линии! Барабаны решили, что сегодня ты спонсор Ворошилы.';
     p.balance+=win;p.spins++;p.onlineAt=Date.now();
+    const zelenkovWins=result.wins.filter(w=>w.symbol==='zelenkov'&&w.count>=3);
+    if(!result.jackpot && zelenkovWins.length){
+     p.pendingGreenRisk={mode:'choice',baseWin:win,triggeredAt:Date.now()};
+     story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3? ВЫБЕРИ ОДНУ ИЗ ДВУХ ЛИАН!`;
+    }
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
     // 4+ Ворошилки гарантируют предложение бонуса. При ровно 3 — редкий шанс 1 к 14.
-    const bonusOffer=voroshiloCount>=4 || (voroshiloCount===3 && randomInt(14)===0);
-    if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 400 ИЛИ РИСКНУТЬ!`;}
+    const bonusOffer=!result.jackpot && (voroshiloCount>=4 || (voroshiloCount===3 && randomInt(14)===0));
+    if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,state:snapshot(room)});
+   }
+   if(req.method==='POST'&&action==='green-choice'){
+    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
+    if(!p.pendingGreenRisk||p.pendingGreenRisk.mode!=='choice')return json(res,400,{error:'Сейчас нет выбора Зеленкова.'});
+    if(data.choice==='take'){
+     const baseWin=p.pendingGreenRisk.baseWin;p.pendingGreenRisk=null;
+     addEvent(room,`${p.name} забрал обычный выигрыш Зеленкова без риска.`);
+     return json(res,200,{taken:true,win:baseWin,story:'ЗЕЛЕНКОВ: «Забирай как есть. Не каждый день бухгалтерия предлагает утроить выплату!»',state:snapshot(room)});
+    }
+    if(data.choice==='risk'){
+     // Сервер заранее и скрытно назначает одну из двух лиан правильной.
+     // winningVine никогда не попадает в snapshot и не раскрывается до выбора игрока.
+     p.pendingGreenRisk.mode='pick';p.pendingGreenRisk.winningVine=randomInt(2);
+     return json(res,200,{risk:true,story:'ЗЕЛЕНКОВ: «Сервер уже спрятал правильную лиану. Выбирай сам: утроишь выигрыш или получишь резиновый сюрприз!»',state:snapshot(room)});
+    }
+    return json(res,400,{error:'Выбери: забрать выигрыш или рискнуть.'});
+   }
+   if(req.method==='POST'&&action==='green-pick'){
+    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
+    if(!p.pendingGreenRisk||p.pendingGreenRisk.mode!=='pick')return json(res,400,{error:'Сначала выбери: забрать выигрыш или рискнуть.'});
+    const pick=Number(data.pick);if(![0,1].includes(pick))return json(res,400,{error:'Выбери одну из двух лиан.'});
+    const pending=p.pendingGreenRisk;p.pendingGreenRisk=null;
+    const won=pick===pending.winningVine;const extra=won?pending.baseWin*2:0;
+    if(won){p.balance+=extra;addEvent(room,`${p.name} выбрал правильную лиану и утроил выигрыш Зеленкова: +${extra} фишек сверху.`);}
+    else {p.balance-=pending.baseWin;addEvent(room,`${p.name} выбрал не ту лиану — исходный выигрыш сгорел, Зеленков выдал резиновый сюрприз.`);}
+    const story=won?`ЗЕЛЕНКОВ: «ВОТ ЭТО ГЛАЗ! ПРАВИЛЬНАЯ ЛИАНА! ТВОЙ ВЫИГРЫШ УМНОЖЕН НА 3! ЕЩЁ +${extra} ФИШЕК — ЗАБИРАЙ!»`:'ЗЕЛЕНКОВ: «НЕ ТА ЛИАНА! АХАХА! ВЫИГРЫШ СГОРЕЛ, А ТЕБЕ ВЫПАЛ РЕЗИНОВЫЙ ЧЛЕН! ЗЕЛЕНКОВ, НЕ РЖИ ТАК ГРОМКО!»';
+    return json(res,200,{won,extra,lost:won?0:pending.baseWin,story,revealed:Array.from({length:2},(_,i)=>i===pending.winningVine?'right':'wrong'),state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='bonus-choice'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
     if(!p.pendingBonus||p.pendingBonus.mode!=='choice')return json(res,400,{error:'Сейчас нет выбора бонуса.'});
     if(data.choice==='take'){
-     p.pendingBonus=null;p.balance+=400;addEvent(room,`${p.name} забрал гарантированные +400 фишек вместо риска.`);
-     return json(res,200,{taken:true,win:400,story:'ВОРОШИЛО: «Умно! Четыреста фишек в кармане — Зеленков, записывай в бухгалтерию!»',state:snapshot(room)});
+     p.pendingBonus=null;p.balance+=500;addEvent(room,`${p.name} забрал гарантированные +500 фишек вместо риска.`);
+     return json(res,200,{taken:true,win:500,story:'ВОРОШИЛО: «Умно! Пятьсот фишек в кармане — Зеленков, записывай в бухгалтерию!»',state:snapshot(room)});
     }
     if(data.choice==='risk'){
      p.pendingBonus.mode='pick';
      return json(res,200,{risk:true,story:'ВОРОШИЛО: «Ну что, риск — благородное дело! Выбирай одну из трёх стопок…»',state:snapshot(room)});
     }
-    return json(res,400,{error:'Выбери: забрать 400 или рискнуть.'});
+    return json(res,400,{error:'Выбери: забрать 500 или рискнуть.'});
    }
    if(req.method==='POST'&&action==='bonus-pick'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
-    if(!p.pendingBonus||p.pendingBonus.mode!=='pick')return json(res,400,{error:'Сначала выбери: забрать 400 или рискнуть.'});
+    if(!p.pendingBonus||p.pendingBonus.mode!=='pick')return json(res,400,{error:'Сначала выбери: забрать 500 или рискнуть.'});
     const pick=Number(data.pick);if(![0,1,2].includes(pick))return json(res,400,{error:'Выбери одну из трёх стопок.'});
     const bonusBet=p.pendingBonus.bet;p.pendingBonus=null;
     // Every bonus round contains exactly one cognac and two juices. Its position is randomized on every round.
