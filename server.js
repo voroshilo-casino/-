@@ -6,9 +6,20 @@ const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
 const SYMBOLS = ['monkey','banana','strawberry','armagnac','crown','gold','zelenkov','voroshilo'];
-// Ворошило — редкий символ: около 3,4% случайных выпадений вместо 12,5%.
-const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','crown','crown','crown','crown','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','voroshilo'];
+// В обычной выдаче символов Ворошило не участвует: он появляется в джекпоте
+// или в отдельном бонусном событии, чтобы частота была близка к 1 разу на 15 ходов.
+const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','crown','crown','crown','crown','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov'];
 const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
+const VOROSHILO_BONUS_DENOMINATOR = 15;
+function addBonusSymbols(grid) {
+ // Случайно выбираем три разные ячейки из всех 15 (любой ряд и барабан).
+ const cells = Array.from({length:15}, (_, i) => i);
+ for (let i = cells.length - 1; i > 0; i--) {
+  const j = randomInt(i + 1);
+  [cells[i], cells[j]] = [cells[j], cells[i]];
+ }
+ for (const index of cells.slice(0, 3)) grid[Math.floor(index / 5)][index % 5] = 'voroshilo';
+}
 const PAYOUTS = { monkey:{3:3,4:7,5:15}, banana:{3:4,4:8,5:16}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, crown:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, voroshilo:{3:0,4:0,5:0} };
 const FALLBACK_NAMES = ['Ворошило','Зеленков','Серёга_Золото','Клубнички','Мама_Денег','ПивнойБрат','Ярославль'];
 const json = (res, code, data) => { res.writeHead(code, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}); res.end(JSON.stringify(data)); };
@@ -101,7 +112,17 @@ const server=http.createServer(async(req,res)=>{
     const bet=lineBet*activeLines;
     if(p.balance<bet)return json(res,400,{error:`Не хватает фишек. Нужно ${bet} (${lineBet} × ${activeLines} линий).`});
     p.balance-=bet;room.jackpot+=Math.max(1,Math.floor(bet/5));
-    const result=makeSpin(activeLines);if(result.wins.some(w=>w.symbol==='voroshilo'&&w.count===5))result.jackpot=true;let win=0,story='';
+    const result=makeSpin(activeLines);
+    // Независимый шанс 1 к 15 на каждой прокрутке. События независимы,
+    // поэтому бонусы могут выпасть и подряд. Если бонус сработал,
+    // гарантированно добавляем минимум три Ворошилки в случайные ячейки.
+    const scheduledVoroshiloBonus = randomInt(VOROSHILO_BONUS_DENOMINATOR) === 0;
+    if (scheduledVoroshiloBonus && !result.jackpot) {
+     addBonusSymbols(result.grid);
+     result.wins = evaluateLines(result.grid, activeLines);
+     result.win = result.wins.length > 0;
+    }
+    if(result.wins.some(w=>w.symbol==='voroshilo'&&w.count===5))result.jackpot=true;let win=0,story='';
     if(result.jackpot){win=room.jackpot;room.jackpot=10000;story='ВОРОШИЛО: «ТАК, ТИХО! БАРАБАНЫ, НЕ ПАДАТЬ! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ЗАШЁЛ ЗА СВОИМ! ДЖЕКПОТ ТВОЙ, ПОКА ЗЕЛЕНКОВ НЕ ВЫЗВАЛ БУХГАЛТЕРА!»';}
     else if(result.wins.length){
       const payableWins=result.wins.filter(w=>w.symbol!=='voroshilo');
@@ -116,8 +137,7 @@ const server=http.createServer(async(req,res)=>{
      story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3? ВЫБЕРИ ОДНУ ИЗ ДВУХ ЛИАН!`;
     }
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
-    // Бонус Ворошилки всегда запускается при 3+ символах. Редкость регулируется
-    // вероятностью самого символа, а не случайным отказом в бонусе.
+    // Любые 3+ Ворошилки на поле всегда запускают бонус без дополнительного броска.
     const bonusOffer=voroshiloCount>=3;
     if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
