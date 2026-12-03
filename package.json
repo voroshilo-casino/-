@@ -1,0 +1,8 @@
+{
+  "name": "voroshilo-kazino-friends",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Бесплатная браузерная слот-игра для компании до 7 игроков",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
