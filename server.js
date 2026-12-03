@@ -105,7 +105,10 @@ const server=http.createServer(async(req,res)=>{
       story=`ЛИНИИ ${result.wins.map(w=>w.line).join(', ')}! ${result.wins.map(w=>`${w.count} × ${w.symbol}`).join(' / ')}. Выплата: +${win} фишек!`;
     } else story='Ни одной активной линии! Барабаны решили, что сегодня ты спонсор Ворошилы.';
     p.balance+=win;p.spins++;p.onlineAt=Date.now();
-    const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;const bonusOffer=!result.jackpot&&voroshiloCount>=4;if(bonusOffer){p.pendingBonus={bet,triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ОТКРЫТ БОНУСНЫЙ РАУНД — ВЫБИРАЙ ОДНУ ИЗ ТРЁХ СТОПОК!`;}
+    const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
+    // Bonus trigger is checked only when 4+ Vорошило symbols appear. Each qualifying spin independently has a 1-in-20 chance; consecutive triggers are possible.
+    const bonusOffer=!result.jackpot&&voroshiloCount>=4&&randomInt(20)===0;
+    if(bonusOffer){p.pendingBonus={bet,triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! УДАЧА УЛЫБНУЛАСЬ — БОНУСНЫЙ РАУНД! ВЫБИРАЙ СТОПКУ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,state:snapshot(room)});
    }
@@ -114,12 +117,12 @@ const server=http.createServer(async(req,res)=>{
     if(!p.pendingBonus)return json(res,400,{error:'У тебя сейчас нет активного бонусного раунда.'});
     const pick=Number(data.pick);if(![0,1,2].includes(pick))return json(res,400,{error:'Выбери одну из трёх стопок.'});
     const bonusBet=p.pendingBonus.bet;p.pendingBonus=null;
-    // Only 1 in 10 bonus rounds contains good cognac. In a winning round its stack is random.
-    const hasCognac=randomInt(10)===0;const winningStack=hasCognac?randomInt(3):-1;
+    // Every bonus round contains exactly one cognac and two juices. Its position is randomized on every round.
+    const winningStack=randomInt(3);
     let win=0,multiplier=0,story='';
-    if(hasCognac&&pick===winningStack){multiplier=2+randomInt(39);win=bonusBet*multiplier;p.balance+=win;story=`ВОРОШИЛО: «ВОТ ЭТО НАЛИВ! ${multiplier}× К СТАВКЕ! ЗЕЛЕНКОВ, НЕ ТРОГАЙ ЭТУ БУТЫЛКУ — ОНА ТЕПЕРЬ ИСТОРИЧЕСКАЯ!» +${win} фишек!`;addEvent(room,`${p.name} нашёл хороший коньяк в бонусе: x${multiplier}, +${win} фишек!`);}
-    else {story=hasCognac?'ВОРОШИЛО: «Эх, не та стопка! Тут сок. Коньяк был в соседней жизни. Зато витамин С — бесплатно!»':'ВОРОШИЛО: «Три стопки, три надежды… А внутри сок! Зеленков, кто опять коньяк на склад не завёз?!»';addEvent(room,`${p.name} открыл бонусную стопку — сок. Ворошило шутит.`);}
-    const revealed=Array.from({length:3},(_,i)=>hasCognac&&i===winningStack?'cognac':'juice');
+    if(pick===winningStack){multiplier=2+randomInt(39);win=bonusBet*multiplier;p.balance+=win;story=`ВОРОШИЛО: «ВОТ ЭТО ГЛАЗ-АЛМАЗ! ТЫ НАШЁЛ МОЮ СТОПКУ! ${multiplier}× К СТАВКЕ! ЗЕЛЕНКОВ, НЕ ТРОГАЙ — ЭТОТ КОНЬЯК УЖЕ ВЫИГРАН!» +${win} фишек!`;addEvent(room,`${p.name} угадал стопку с коньяком: x${multiplier}, +${win} фишек!`);}
+    else {story='ВОРОШИЛО: «Мимо! Там сок. Коньяк стоял рядом — да ты выбрал витаминный отдел! Зеленков, не смей смеяться, сам бы выбрал компот!»';addEvent(room,`${p.name} выбрал сок в бонусном раунде. Коньяк остался в другой стопке.`);}
+    const revealed=Array.from({length:3},(_,i)=>i===winningStack?'cognac':'juice');
     return json(res,200,{win,multiplier,won:win>0,story,revealed,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='bonus'){
