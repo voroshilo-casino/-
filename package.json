@@ -1,8 +1,8 @@
 {
-  "name": "voroshilo-kazino-friends",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Бесплатная браузерная слот-игра для компании до 7 игроков",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" }
+  "name": "voroshilo-casino",
+  "version": "3.0.0",
+  "description": "Ворошило Казино: Вулкан-24, слот 5x3, до 7 игроков, виртуальные фишки",
+  "main": "server.js",
+  "scripts": {"start": "node server.js"},
+  "engines": {"node": ">=18"}
 }
