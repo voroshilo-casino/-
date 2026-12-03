@@ -113,9 +113,9 @@ const server=http.createServer(async(req,res)=>{
      story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3? ВЫБЕРИ ОДНУ ИЗ ДВУХ ЛИАН!`;
     }
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
-    // Любые 3 и более Ворошилки на поле гарантируют бонусное предложение.
-    // Исключение: джекпот за 5 Ворошилок уже является отдельной выплатой.
-    const bonusOffer=!result.jackpot && voroshiloCount>=3;
+    // Бонус Ворошилки стал заметно реже: при 3+ символах шанс предложения только 20%.
+    // Джекпот за 5 Ворошилок остаётся отдельной выплатой и не меняется.
+    const bonusOffer=!result.jackpot && voroshiloCount>=3 && randomInt(5)===0;
     if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,state:snapshot(room)});
@@ -185,7 +185,7 @@ const server=http.createServer(async(req,res)=>{
     const pending=p.pendingBonus;if(pending.revealed.some(x=>x.index===pick))return json(res,409,{error:'Эта стопка уже открыта. Выбери другую.'});
     const content=pending.contents[pick];let story='',win=0,superWin=false;
     if(content==='juice'){
-     p.pendingBonus=null;story='ВОРОШИЛО: «СОК! Всё, накопленный выигрыш сгорел! Зеленков, даже не улыбайся — сам бы выбрал компот!»';
+     p.pendingBonus=null;story='ВОРОШИЛО: «ЛОХ! Сок тебе достался! Всё, накопленный выигрыш сгорел! Надо было коньяк выбирать, орёл ты наш компотный!»';
      addEvent(room,`${p.name} открыл стопку с соком — бонусный выигрыш сгорел.`);
      return json(res,200,{won:false,juice:true,opened:{index:pick,type:'juice'},story,state:snapshot(room)});
     }
