@@ -106,9 +106,9 @@ const server=http.createServer(async(req,res)=>{
     } else story='Ни одной активной линии! Барабаны решили, что сегодня ты спонсор Ворошилы.';
     p.balance+=win;p.spins++;p.onlineAt=Date.now();
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
-    // Бонус предлагается при 3+ Ворошилках, но шанс срабатывания — 1 к 14.
-    const bonusOffer=voroshiloCount>=3 && randomInt(14)===0;
-    if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! РЕДКАЯ УДАЧА — ВЫБИРАЙ: ЗАБРАТЬ 400 ИЛИ РИСКНУТЬ!`;}
+    // 4+ Ворошилки гарантируют предложение бонуса. При ровно 3 — редкий шанс 1 к 14.
+    const bonusOffer=voroshiloCount>=4 || (voroshiloCount===3 && randomInt(14)===0);
+    if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 400 ИЛИ РИСКНУТЬ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,state:snapshot(room)});
    }
