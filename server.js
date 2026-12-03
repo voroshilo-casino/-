@@ -113,8 +113,9 @@ const server=http.createServer(async(req,res)=>{
      story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3? ВЫБЕРИ ОДНУ ИЗ ДВУХ ЛИАН!`;
     }
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
-    // 4+ Ворошилки гарантируют предложение бонуса. При ровно 3 — редкий шанс 1 к 14.
-    const bonusOffer=!result.jackpot && (voroshiloCount>=4 || (voroshiloCount===3 && randomInt(14)===0));
+    // Любые 3 и более Ворошилки на поле гарантируют бонусное предложение.
+    // Исключение: джекпот за 5 Ворошилок уже является отдельной выплатой.
+    const bonusOffer=!result.jackpot && voroshiloCount>=3;
     if(bonusOffer){p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;}
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,state:snapshot(room)});
