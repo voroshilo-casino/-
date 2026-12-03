@@ -5,8 +5,7 @@ const { randomInt, randomUUID } = require('crypto');
 const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
-const symbols = ['🐒','🍌','🍓','🪙','🍾','👑','🧹'];
-const multipliers = {'🐒':20,'🪙':15,'👑':10,'🧹':12,'🍌':8,'🍓':6,'🍾':5};
+const fallbackFaces = ['Ворошило','Зеленков','Друг 3','Друг 4','Друг 5','Друг 6','Друг 7'];
 const json = (res, code, data) => { res.writeHead(code, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}); res.end(JSON.stringify(data)); };
 function body(req){ return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e6) reject(new Error('too large'));});req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch(e){reject(e);}});}); }
 function cleanName(s){return String(s||'Игрок').trim().replace(/[<>\u0000-\u001f]/g,'').slice(0,20)||'Игрок';}
@@ -44,11 +43,12 @@ const server=http.createServer(async(req,res)=>{
       if(req.method==='POST'&&action==='spin'){
         const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден. Зайди в комнату заново.'});
         const bet=Math.max(10,Math.min(100,Math.floor(Number(data.bet)||10)));if(p.balance<bet)return json(res,400,{error:'Не хватает виртуальных фишек.'});
-        p.balance-=bet;room.jackpot+=Math.max(1,Math.floor(bet/5));const reels=Array.from({length:5},()=>symbols[randomInt(symbols.length)]);
-        const counts={};reels.forEach(s=>counts[s]=(counts[s]||0)+1);const max=Math.max(...Object.values(counts));let win=0,story='В этот раз барабаны не улыбнулись.';
-        if(reels.every(s=>s==='👑')){win=room.jackpot;room.jackpot=5000;story='ДЖЕКПОТ! Ворошило уже выбирает обои в Хабаровске!';}
-        else if(max>=3){const sym=Object.keys(counts).find(k=>counts[k]===max);win=bet*(max===5?50:max===4?30:(multipliers[sym]||5));story=`${max} символа ${sym}! Зеленков аплодирует кружкой.`;}
-        else if(max===2){win=bet*2;story='Пара! На бичпакет виртуально хватит.';}
+        p.balance-=bet;room.jackpot+=Math.max(1,Math.floor(bet/5));
+        const faces=[...room.players.values()].map(x=>x.name);for(const fallback of fallbackFaces){if(faces.length>=7)break;if(!faces.some(n=>n.toLowerCase()===fallback.toLowerCase()))faces.push(fallback);}
+        const reels=Array.from({length:3},()=>faces[randomInt(faces.length)]);
+        const counts={};reels.forEach(s=>counts[s]=(counts[s]||0)+1);const max=Math.max(...Object.values(counts));let win=0,story='В этот раз лица не совпали. Ещё один прокрут!';
+        if(max===3){win=bet*20;story=`ТРИ ${reels[0].toUpperCase()}! Дружеский джекпот — виртуальные фишки!`;}
+        else if(max===2){win=bet*2;story='ДВА одинаковых лица! Пара поймана.';}
         p.balance+=win;p.spins++;p.onlineAt=Date.now();addEvent(room,`${p.name}: ${win?`выигрыш ${win} фишек`:'без выигрыша'} — ${reels.join(' ')}`);
         return json(res,200,{reels,win,story,state:snapshot(room)});
       }
