@@ -5,9 +5,9 @@ const { randomInt, randomUUID } = require('crypto');
 const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
-const SYMBOLS = ['monkey','banana','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilo','blank'];
-// В обычной выдаче символов Ворошило не участвует: он появляется в джекпоте
-// или в отдельном бонусном событии, чтобы частота была близка к 1 разу на 15 ходов.
+const SYMBOLS = ['monkey','banana','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilki','blank'];
+// Символ «Ворошилки» не участвует в обычной выдаче: он появляется в джекпоте
+// или в отдельном бонусном событии. Персонаж Ворошило — отдельное лицо/реакция.
 const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
 const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
 const VOROSHILO_BONUS_DENOMINATOR = 15;
@@ -18,9 +18,9 @@ function addBonusSymbols(grid) {
   const j = randomInt(i + 1);
   [cells[i], cells[j]] = [cells[j], cells[i]];
  }
- for (const index of cells.slice(0, 3)) grid[Math.floor(index / 5)][index % 5] = 'voroshilo';
+ for (const index of cells.slice(0, 3)) grid[Math.floor(index / 5)][index % 5] = 'voroshilki';
 }
-const PAYOUTS = { monkey:{3:3,4:7,5:15}, banana:{3:4,4:8,5:16}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, egorov:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, green_kiosks:{3:11,4:27.5,5:55}, voroshilo:{3:0,4:0,5:0} };
+const PAYOUTS = { monkey:{3:3,4:7,5:15}, banana:{3:4,4:8,5:16}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, egorov:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, green_kiosks:{3:11,4:27.5,5:55}, voroshilki:{3:0,4:0,5:0} };
 const FALLBACK_NAMES = ['Ворошило','Зеленков','Серёга_Золото','Клубнички','Мама_Денег','ПивнойБрат','Ярославль'];
 const json = (res, code, data) => { res.writeHead(code, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}); res.end(JSON.stringify(data)); };
 function body(req){ return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e6) reject(new Error('too large'));});req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch(e){reject(e);}});}); }
@@ -65,8 +65,8 @@ function makeSpin(activeLines){
  const draw=randomInt(10000);
  const grid=Array.from({length:3},()=>Array.from({length:5},()=>randomSymbol()));
  if(draw<100){
-  grid[1]=Array(5).fill('voroshilo');
-  return {grid,jackpot:true,wins:[{line:1,symbol:'voroshilo',count:5}],win:true};
+  grid[1]=Array(5).fill('voroshilki');
+  return {grid,jackpot:true,wins:[{line:1,symbol:'voroshilki',count:5}],win:true};
  }
  if(draw<2068){
   const lineIndex=randomInt(activeLines), path=PAYLINES[lineIndex];
@@ -82,7 +82,7 @@ function makeSpin(activeLines){
   const candidate=Array.from({length:3},()=>Array.from({length:5},()=>randomSymbol()));
   if(evaluateLines(candidate,activeLines).length===0) return {grid:candidate,jackpot:false,wins:[],win:false};
  }
- const fallback=[['monkey','banana','strawberry','armagnac','crown'],['gold','zelenkov','voroshilo','monkey','banana'],['strawberry','armagnac','egorov','gold','zelenkov']];
+ const fallback=[['monkey','banana','strawberry','armagnac','crown'],['gold','zelenkov','voroshilki','monkey','banana'],['strawberry','armagnac','egorov','gold','zelenkov']];
  return {grid:fallback,jackpot:false,wins:[],win:false};
 }
 
@@ -116,16 +116,16 @@ const server=http.createServer(async(req,res)=>{
     // Независимый шанс 1 к 15 на каждой прокрутке. События независимы,
     // поэтому бонусы могут выпасть и подряд. Если бонус сработал,
     // гарантированно добавляем минимум три Ворошилки в случайные ячейки.
-    const scheduledVoroshiloBonus = randomInt(VOROSHILO_BONUS_DENOMINATOR) === 0;
-    if (scheduledVoroshiloBonus && !result.jackpot) {
+    const scheduledVoroshilkiBonus = randomInt(VOROSHILO_BONUS_DENOMINATOR) === 0;
+    if (scheduledVoroshilkiBonus && !result.jackpot) {
      addBonusSymbols(result.grid);
      result.wins = evaluateLines(result.grid, activeLines);
      result.win = result.wins.length > 0;
     }
-    if(result.wins.some(w=>w.symbol==='voroshilo'&&w.count===5))result.jackpot=true;let win=0,story='';
+    if(result.wins.some(w=>w.symbol==='voroshilki'&&w.count===5))result.jackpot=true;let win=0,story='';
     if(result.jackpot){win=room.jackpot;room.jackpot=10000;story='ВОРОШИЛО: «ТАК, ТИХО! БАРАБАНЫ, НЕ ПАДАТЬ! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ЗАШЁЛ ЗА СВОИМ! ДЖЕКПОТ ТВОЙ, ПОКА ЗЕЛЕНКОВ НЕ ВЫЗВАЛ БУХГАЛТЕРА!»';}
     else if(result.wins.length){
-      const payableWins=result.wins.filter(w=>w.symbol!=='voroshilo');
+      const payableWins=result.wins.filter(w=>w.symbol!=='voroshilki');
       const totalMult=payableWins.reduce((sum,w)=>sum+(PAYOUTS[w.symbol]?.[w.count]||0),0);
       win=lineBet*totalMult;
       story=payableWins.length?`ЛИНИИ ${payableWins.map(w=>w.line).join(', ')}! ${payableWins.map(w=>`${w.count} × ${w.symbol} (×${PAYOUTS[w.symbol][w.count]})`).join(' / ')}. Выплата: +${win} фишек!`:`ВОРОШИЛКИ НА ЛИНИИ! Бонусный шанс уже проверяется…`;
@@ -134,14 +134,14 @@ const server=http.createServer(async(req,res)=>{
     const kioskWins=result.wins.filter(w=>w.symbol==='green_kiosks'&&w.count>=3);
     const egorovWins=result.wins.filter(w=>w.symbol==='egorov'&&w.count>=3);
     const zelenkovWins=result.wins.filter(w=>w.symbol==='zelenkov'&&w.count>=3);
-    const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
+    const voroshilkiCount=result.grid.flat().filter(x=>x==='voroshilki').length;
     // Каждый выпавший специальный символ ставит свой бонус в ожидание.
     // Если за одну прокрутку выпало несколько типов, они откроются по очереди.
     let bonusOffer=false;
-    if(!result.jackpot && voroshiloCount>=3){
+    if(voroshilkiCount>=3){
      p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};
      bonusOffer=true;
-     story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! БОНУС ВОРОШИЛКИ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;
+     story+=` СИМВОЛЫ «ВОРОШИЛКИ» ВЫПАЛИ ${voroshilkiCount} РАЗА! БОНУС ВОРОШИЛО: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;
     }
     if(!result.jackpot && kioskWins.length){
      p.pendingKioskBonus={mode:'pick',baseWin:win,doors:[{type:'trash',multiplier:1},{type:'trash',multiplier:1},{type:'beer',multiplier:3},{type:'empty',multiplier:0},{type:'tamara',multiplier:5}],revealed:[],triggeredAt:Date.now()};
@@ -157,7 +157,7 @@ const server=http.createServer(async(req,res)=>{
      story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3?`;
     }
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
-    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,kioskBonus:!!p.pendingKioskBonus,state:snapshot(room)});
+    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshilkiCount,kioskBonus:!!p.pendingKioskBonus,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='kiosk-pick'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
