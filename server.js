@@ -8,7 +8,7 @@ const rooms = new Map();
 const SYMBOLS = ['monkey','banana','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilo','blank'];
 // В обычной выдаче символов Ворошило не участвует: он появляется в джекпоте
 // или в отдельном бонусном событии, чтобы частота была близка к 1 разу на 15 ходов.
-const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
+const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
 const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
 const VOROSHILO_BONUS_DENOMINATOR = 15;
 function addBonusSymbols(grid) {
