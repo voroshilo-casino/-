@@ -135,24 +135,26 @@ const server=http.createServer(async(req,res)=>{
     const egorovWins=result.wins.filter(w=>w.symbol==='egorov'&&w.count>=3);
     const zelenkovWins=result.wins.filter(w=>w.symbol==='zelenkov'&&w.count>=3);
     const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
-    // Только один специальный бонус на одну прокрутку: так накопленный выигрыш
-    // не может быть одновременно умножен или сожжён несколькими бонусами.
-    // Приоритет: Ворошилка, ларьки, Егоров, Зеленков.
+    // Каждый выпавший специальный символ ставит свой бонус в ожидание.
+    // Если за одну прокрутку выпало несколько типов, они откроются по очереди.
     let bonusOffer=false;
     if(!result.jackpot && voroshiloCount>=3){
      p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};
      bonusOffer=true;
-     story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! ВЫБИРАЙ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;
-    } else if(!result.jackpot && kioskWins.length){
+     story+=` ВОРОШИЛО ВЫПАЛ ${voroshiloCount} РАЗА! БОНУС ВОРОШИЛКИ: ЗАБРАТЬ 500 ИЛИ РИСКНУТЬ!`;
+    }
+    if(!result.jackpot && kioskWins.length){
      p.pendingKioskBonus={mode:'pick',baseWin:win,doors:[{type:'trash',multiplier:1},{type:'trash',multiplier:1},{type:'beer',multiplier:3},{type:'empty',multiplier:0},{type:'tamara',multiplier:5}],revealed:[],triggeredAt:Date.now()};
      for(let i=p.pendingKioskBonus.doors.length-1;i>0;i--){const j=randomInt(i+1);[p.pendingKioskBonus.doors[i],p.pendingKioskBonus.doors[j]]=[p.pendingKioskBonus.doors[j],p.pendingKioskBonus.doors[i]];}
-     story+=` ЗЕЛЁНЫЕ ЛАРЬКИ! ${kioskWins.map(w=>w.count).join('/')} СИМВОЛА НА АКТИВНОЙ ЛИНИИ! ВЫБЕРИ ОДНУ ИЗ ПЯТИ ДВЕРЕЙ — ТАМ МОЖЕТ БЫТЬ ЯРПИВО ИЛИ БАБА ТАМАРА!`;
-    } else if(!result.jackpot && egorovWins.length){
+     story+=` ЗЕЛЁНЫЕ ЛАРЬКИ! ${kioskWins.map(w=>w.count).join('/')} СИМВОЛА НА АКТИВНОЙ ЛИНИИ! ВЫБЕРИ ОДНУ ИЗ ПЯТИ ДВЕРЕЙ!`;
+    }
+    if(!result.jackpot && egorovWins.length){
      p.pendingEgorov={baseWin:win,triggeredAt:Date.now(),contents:null};
      story+=` ЕГОРОВ ВЫПАЛ ${egorovWins.map(w=>w.count).join('/')} РАЗА В РЯД! ВЫБИРАЙ ОДНУ ИЗ ЧЕТЫРЁХ КРУЖЕК ПИВА!`;
-    } else if(!result.jackpot && zelenkovWins.length){
+    }
+    if(!result.jackpot && zelenkovWins.length){
      p.pendingGreenRisk={mode:'choice',baseWin:win,triggeredAt:Date.now()};
-     story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3? ВЫБЕРИ ОДНУ ИЗ ДВУХ ЛИАН!`;
+     story+=` ЗЕЛЕНКОВ ПОПАЛСЯ ${zelenkovWins.map(w=>w.count).join('/')} РАЗА! ХОЧЕШЬ РИСКНУТЬ И УМНОЖИТЬ ВЫИГРЫШ НА 3?`;
     }
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
     return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshiloCount,kioskBonus:!!p.pendingKioskBonus,state:snapshot(room)});
