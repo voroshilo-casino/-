@@ -249,11 +249,11 @@ const server=http.createServer(async(req,res)=>{
     pending.openedCount++;pending.totalMultiplier+=content;pending.revealed.push({index:pick,type:'cognac',multiplier:content});
     if(pending.openedCount===4){
      win=pending.bet*2000;pending.win=win;pending.mode='doors';
-     pending.doorOutcomes=[{type:'egorov',label:'ЕГОРОВ',multiplier:0.5},{type:'danitsa',label:'ДАНИЦА',multiplier:2},{type:'sagan',label:'УТКА САГАН',multiplier:0}];
+     pending.doorOutcomes=[{type:'egorov',label:'ЕГОРОВ',multiplier:0.5},{type:'danitsa',label:'ДАНИЦА',multiplier:2},{type:'sagan',label:'УТКА САГАН',multiplier:0},{type:'zelenkov',label:'АНТОН ЗЕЛЕНКОВ',multiplier:0.25}];
      for(let i=pending.doorOutcomes.length-1;i>0;i--){const j=randomInt(i+1);[pending.doorOutcomes[i],pending.doorOutcomes[j]]=[pending.doorOutcomes[j],pending.doorOutcomes[i]];}
      superWin=true;
-     story=`ВОРОШИЛО: «ЧЕТЫРЕ КОНЬЯКА! СУПЕРПРИЗ ×2000 — ${win} ФИШЕК! НО НЕ СПЕШИ: ВЫБЕРИ ОДНУ ИЗ ТРЁХ ДВЕРЕЙ!»`;
-     addEvent(room,`${p.name} открыл все четыре коньяка. Суперприз ${win} фишек ожидает выбора одной из трёх дверей.`);
+     story=`ВОРОШИЛО: «ЧЕТЫРЕ КОНЬЯКА! СУПЕРПРИЗ ×2000 — ${win} ФИШЕК! НО НЕ СПЕШИ: ВЫБЕРИ ОДНУ ИЗ ЧЕТЫРЁХ ДВЕРЕЙ!»`;
+     addEvent(room,`${p.name} открыл все четыре коньяка. Суперприз ${win} фишек ожидает выбора одной из четырёх дверей.`);
     } else {
      pending.mode='decision';
      story=`ВОРОШИЛО: «КОНЬЯК! ×${content}! Накоплено ×${pending.totalMultiplier}. Забирай ${pending.bet*pending.totalMultiplier} фишек или рискни следующей стопкой!»`;
@@ -264,10 +264,11 @@ const server=http.createServer(async(req,res)=>{
    if(req.method==='POST'&&action==='bonus-door'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
     if(!p.pendingBonus||p.pendingBonus.mode!=='doors')return json(res,400,{error:'Сначала открой четыре стопки с коньяком.'});
-    const pick=Number(data.pick);if(!Number.isInteger(pick)||pick<0||pick>2)return json(res,400,{error:'Выбери одну из трёх дверей.'});
+    const pick=Number(data.pick);if(!Number.isInteger(pick)||pick<0||pick>3)return json(res,400,{error:'Выбери одну из четырёх дверей.'});
     const pending=p.pendingBonus,outcome=pending.doorOutcomes[pick],base=pending.win||0;let finalWin=0,story='';
     if(outcome.type==='egorov'){finalWin=Math.floor(base/2);story=`ЕГОРОВ: «ВСЁ ОК, МНЕ НА ПШЕНИЧНОЕ НЕФИЛЬТРОВАННОЕ ОТДАЙ ПОЛОВИНУ ПРИЗА!» Твой выигрыш уменьшен вдвое: ${finalWin} фишек.`;}
     else if(outcome.type==='danitsa'){finalWin=base*2;story=`ДАНИЦА: «ПО-БРАТСКИ! УМНОЖАЮ ВЕСЬ ТВОЙ ВЫИГРЫШ НА ДВА!» Итого ${finalWin} фишек!`;}
+    else if(outcome.type==='zelenkov'){finalWin=Math.floor(base*0.25);story=`АНТОН ЗЕЛЕНКОВ: «Я ТУТ САМ РАЗБЕРУСЬ!» Забираю себе 75% выигрыша. Тебе остаётся 25% — ${finalWin} фишек.`;}
     else{finalWin=0;story='УТКА САГАН: «КРЯ-КРЯ! ВСЮ ПРИБЫЛЬ УВОЖУ В БУЙ!» Игрок получает 0 фишек.';}
     p.balance+=finalWin;p.pendingBonus=null;addEvent(room,`${p.name}: четыре коньяка, дверь ${pick+1} — ${outcome.label}; выплата ${finalWin} фишек (из ${base}).`);
     return json(res,200,{picked:pick,outcome:outcome.type,baseWin:base,win:finalWin,story,state:snapshot(room)});
