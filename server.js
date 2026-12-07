@@ -61,14 +61,14 @@ function evaluateLines(grid, activeLines){
  return wins;
 }
 function makeSpin(activeLines){
- // Ordinary win chance reduced by 18% relative: 24% -> 19.68%; jackpot remains 1%.
+ // Ordinary win chance reduced by another 5% relative: 19.68% -> 18.696% (rounded to 18.70%); jackpot remains 1%.
  const draw=randomInt(10000);
  const grid=Array.from({length:3},()=>Array.from({length:5},()=>randomSymbol()));
  if(draw<100){
   grid[1]=Array(5).fill('voroshilki');
   return {grid,jackpot:true,wins:[{line:1,symbol:'voroshilki',count:5}],win:true};
  }
- if(draw<2068){
+ if(draw<1970){
   const lineIndex=randomInt(activeLines), path=PAYLINES[lineIndex];
   const symbol=randomSymbol();
   const count=3+randomInt(3);
