@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0879d5"/><stop offset=".42" stop-color="#22c8d2"/><stop offset=".72" stop-color="#ffb43d"/><stop offset="1" stop-color="#f04b31"/></linearGradient>
+ <linearGradient id="sea" x2="0" y2="1"><stop stop-color="#087c9d"/><stop offset="1" stop-color="#063b65"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff5a6"/><stop offset=".5" stop-color="#ffbd25"/><stop offset="1" stop-color="#b85b09"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff9b0"/><stop offset=".5" stop-color="#ffd14a"/><stop offset="1" stop-color="#ff6b35" stop-opacity="0"/></radialGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="15"/></filter>
+ <pattern id="windows" width="38" height="42" patternUnits="userSpaceOnUse"><rect x="7" y="8" width="13" height="19" rx="2" fill="#ffe98a" opacity=".85"/><rect x="25" y="8" width="7" height="19" rx="1" fill="#4de7ef" opacity=".8"/></pattern>
+</defs>
+<rect width="1920" height="1080" fill="url(#sky)"/>
+<circle cx="960" cy="405" r="330" fill="url(#sun)"/>
+<circle cx="960" cy="405" r="130" fill="#ffe77a" opacity=".8"/>
+<path d="M0 570 Q250 520 480 575 T960 565 T1440 570 T1920 550 V1080 H0Z" fill="url(#sea)"/>
+<path d="M0 625 Q280 585 520 635 T1040 620 T1540 635 T1920 610" fill="none" stroke="#7cf4ed" stroke-width="10" opacity=".55"/>
+<!-- distant colorful skyline -->
+<g opacity=".92">
+ <path d="M330 640V410h95v230M430 640V330h125v310M570 640V455h80v185M660 640V280h150v360M825 640V390h100v250M940 640V300h145v340M1100 640V430h105v210M1220 640V350h135v290M1370 640V445h95v195M1490 640V315h125v325" fill="#133d70" stroke="#ffe08a" stroke-width="5"/>
+ <path d="M330 410h95v230h-95M430 330h125v310H430M660 280h150v360H660M940 300h145v340H940M1220 350h135v290h-135M1490 315h125v325h-125" fill="url(#windows)" opacity=".85"/>
+ <path d="M690 280l45-100 45 100M970 300l42-110 43 110M1520 315l32-95 32 95" fill="#ffcf3e" stroke="#fff1a2" stroke-width="5"/>
+</g>
+<!-- casino marquee -->
+<g transform="translate(960 145)">
+ <ellipse rx="380" ry="92" fill="#ffcf38" opacity=".28" filter="url(#glow)"/>
+ <path d="M-360 0 Q-340-82 -250-82 H250 Q340-82 360 0 Q340 82 250 82 H-250 Q-340 82-360 0Z" fill="#a51c30" stroke="url(#gold)" stroke-width="16"/>
+ <path d="M-330 0 Q-310-62 -235-62 H235 Q310-62 330 0 Q310 62 235 62 H-235 Q-310 62-330 0Z" fill="#092d61" stroke="#fff09b" stroke-width="5"/>
+ <text x="0" y="-4" text-anchor="middle" font-family="Arial,sans-serif" font-size="67" font-weight="900" fill="#ffe66b" stroke="#8d280e" stroke-width="3" paint-order="stroke">ВOРОШИЛО</text>
+ <text x="0" y="48" text-anchor="middle" font-family="Arial,sans-serif" font-size="43" font-weight="900" fill="#fff" stroke="#a92c17" stroke-width="2" paint-order="stroke">КАЗИНО</text>
+ <g fill="#fff4a5"><circle cx="-300" cy="0" r="9"/><circle cx="-250" cy="-60" r="7"/><circle cx="-160" cy="-75" r="7"/><circle cx="0" cy="-78" r="8"/><circle cx="160" cy="-75" r="7"/><circle cx="250" cy="-60" r="7"/><circle cx="300" cy="0" r="9"/><circle cx="250" cy="60" r="7"/><circle cx="-250" cy="60" r="7"/></g>
+</g>
+<!-- palm trees -->
+<g fill="none" stroke-linecap="round">
+ <g stroke="#5a2b19" stroke-width="34"><path d="M100 1080Q130 720 235 390"/><path d="M1800 1080Q1775 710 1680 380"/></g>
+ <g stroke="#16733f" stroke-width="24"><path d="M235 390Q80 220 18 260Q105 270 235 390Q105 150 145 95Q170 220 235 390Q235 155 330 95Q295 235 235 390Q390 180 475 210Q370 245 235 390Q450 300 510 390Q365 355 235 390"/><path d="M1680 380Q1525 210 1460 250Q1550 260 1680 380Q1550 140 1590 85Q1615 210 1680 380Q1680 145 1775 85Q1740 225 1680 380Q1835 170 1920 200Q1815 235 1680 380Q1895 290 1950 380Q1810 345 1680 380"/></g>
+ <g stroke="#47b957" stroke-width="13"><path d="M235 390Q95 230 30 255M235 390Q170 170 150 110M235 390Q245 170 325 105M235 390Q390 205 475 215M1680 380Q1535 220 1470 245M1680 380Q1610 160 1595 100M1680 380Q1690 160 1770 95M1680 380Q1835 195 1915 205"/></g>
+</g>
+<!-- gold coins and sparkles -->
+<g fill="url(#gold)" stroke="#fff1a2" stroke-width="5" opacity=".95">
+ <g transform="translate(560 760)"><circle r="48"/><circle r="34" fill="none"/><text y="17" text-anchor="middle" font-size="46" font-weight="bold" fill="#9d4c08" stroke="none">₽</text></g>
+ <g transform="translate(1360 800)"><circle r="54"/><circle r="38" fill="none"/><text y="18" text-anchor="middle" font-size="48" font-weight="bold" fill="#9d4c08" stroke="none">₽</text></g>
+ <g transform="translate(420 910) scale(.7)"><circle r="48"/><circle r="34" fill="none"/><text y="17" text-anchor="middle" font-size="46" font-weight="bold" fill="#9d4c08" stroke="none">₽</text></g>
+ <g transform="translate(1510 980) scale(.75)"><circle r="48"/><circle r="34" fill="none"/><text y="17" text-anchor="middle" font-size="46" font-weight="bold" fill="#9d4c08" stroke="none">₽</text></g>
+</g>
+<g fill="#fff8b4"><path d="M700 270l14 45 45 14-45 14-14 45-14-45-45-14 45-14z"/><path d="M1240 250l10 32 32 10-32 10-10 32-10-32-32-10 32-10z"/><path d="M880 700l9 28 28 9-28 9-9 28-9-28-28-9 28-9z"/><path d="M1110 850l9 28 28 9-28 9-9 28-9-28-28-9 28-9z"/></g>
+<rect width="1920" height="1080" fill="#061c43" opacity=".18"/>
+</svg>

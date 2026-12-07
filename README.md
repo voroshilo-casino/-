@@ -68,3 +68,10 @@
 
 
 Обновление 07.12.2026: бонус после четырёх найденных стопок теперь показывает 4 перемешанные двери: Егоров — 50% выигрыша, Даница — ×2, Утка Саган — 0, Антон Зеленков — игроку остаётся 25% (Зеленков забирает 75%). Серверная проверка выбора принимает индексы 0–3.
+
+Visual theme update (2026-12-07): tropical bright casino background inspired by the user-provided reference image. Custom background asset: `public/assets/casino-bg.svg`. Gameplay logic and existing character assets are preserved.
+
+## Фон по изображению пользователя
+В качестве фонового изображения используется именно оригинальная картинка, предоставленная пользователем на ImgBB:
+https://i.ibb.co/wFnNTdK0/file-00000000a47c81fdaee28588d6e25662.png
+Изображение загружается по прямой HTTPS-ссылке; для отображения при запуске нужен доступ к ImgBB.

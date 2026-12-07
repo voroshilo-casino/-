@@ -54,3 +54,10 @@
 
 
 Обновление 07.12.2026: бонус после четырёх найденных стопок теперь показывает 4 перемешанные двери: Егоров — 50% выигрыша, Даница — ×2, Утка Саган — 0, Антон Зеленков — игроку остаётся 25% (Зеленков забирает 75%). Серверная проверка выбора принимает индексы 0–3.
+
+VISUAL UPDATE 2026-12-07:
+- Added custom tropical casino SVG background (blue sky, sunset, skyline, sea, palm trees, gold coins and marquee).
+- Updated panel, reels, buttons, bonus modal and intro colors to bright blue/gold/neon palette matching the supplied reference.
+- Preserved all game logic, images, bonus logic and controls.
+- Updated bonus copy to correctly say four doors.
+- Rechecked: node --check server.js passed; GET / returned HTTP 200; GET /assets/casino-bg.svg returned HTTP 200.
