@@ -10,9 +10,9 @@ const SYMBOLS = ['monkey','banana','strawberry','armagnac','egorov','gold','zele
 // или в отдельном бонусном событии. Персонаж Ворошило — отдельное лицо/реакция.
 const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
 const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
-// Частота отдельного бонуса «Ворошилки»: ровно 1 срабатывание на 20 прокруток в среднем.
-const VOROSHILO_BONUS_NUMERATOR = 1;
-const VOROSHILO_BONUS_DENOMINATOR = 20;
+// Вероятность бонуса снижена на 5% относительно прежних 1/15: 19/300 вместо 20/300.
+const VOROSHILO_BONUS_NUMERATOR = 19;
+const VOROSHILO_BONUS_DENOMINATOR = 300;
 function addBonusSymbols(grid) {
  // Случайно выбираем три разные ячейки из всех 15 (любой ряд и барабан).
  const cells = Array.from({length:15}, (_, i) => i);
@@ -115,7 +115,8 @@ const server=http.createServer(async(req,res)=>{
     if(p.balance<bet)return json(res,400,{error:`Не хватает фишек. Нужно ${bet} (${lineBet} × ${activeLines} линий).`});
     p.balance-=bet;room.jackpot+=Math.max(1,Math.floor(bet/5));
     const result=makeSpin(activeLines);
-    // Независимый шанс 1/20 на каждой прокрутке. События независимы, поэтому бонусы могут выпасть и подряд. Если бонус сработал,
+    // Независимый шанс 19/300 на каждой прокрутке (на 5% ниже прежнего 1/15). События независимы,
+    // поэтому бонусы могут выпасть и подряд. Если бонус сработал,
     // гарантированно добавляем минимум три Ворошилки в случайные ячейки.
     const scheduledVoroshilkiBonus = randomInt(VOROSHILO_BONUS_DENOMINATOR) < VOROSHILO_BONUS_NUMERATOR;
     if (scheduledVoroshilkiBonus && !result.jackpot) {
