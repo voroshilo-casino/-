@@ -5,14 +5,14 @@ const { randomInt, randomUUID } = require('crypto');
 const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
-const SYMBOLS = ['monkey','banana','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilki','blank'];
+const SYMBOLS = ['monkey','banana','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilki','bin','korotkih','sagan','blank'];
 // Символ «Ворошилки» не участвует в обычной выдаче: он появляется в джекпоте
 // или в отдельном бонусном событии. Персонаж Ворошило — отдельное лицо/реакция.
-const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
+const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','banana','banana','banana','banana','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks','bin','bin','bin','bin','korotkih','korotkih','korotkih','korotkih','sagan','sagan','sagan','sagan']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
 const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
-// Частота отдельного бонуса «Ворошилки»: ровно 1 срабатывание на 20 прокруток в среднем.
-const VOROSHILO_BONUS_NUMERATOR = 1;
-const VOROSHILO_BONUS_DENOMINATOR = 20;
+// Вероятность бонуса снижена на 5% относительно прежних 1/15: 19/300 вместо 20/300.
+const VOROSHILO_BONUS_NUMERATOR = 19;
+const VOROSHILO_BONUS_DENOMINATOR = 300;
 function addBonusSymbols(grid) {
  // Случайно выбираем три разные ячейки из всех 15 (любой ряд и барабан).
  const cells = Array.from({length:15}, (_, i) => i);
@@ -22,7 +22,7 @@ function addBonusSymbols(grid) {
  }
  for (const index of cells.slice(0, 3)) grid[Math.floor(index / 5)][index % 5] = 'voroshilki';
 }
-const PAYOUTS = { monkey:{3:3,4:7,5:15}, banana:{3:4,4:8,5:16}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, egorov:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, green_kiosks:{3:11,4:27.5,5:55}, voroshilki:{3:0,4:0,5:0} };
+const PAYOUTS = { bin:{3:4,4:7,5:14}, korotkih:{3:0,4:1,5:25}, sagan:{3:0.5,4:2,5:0}, monkey:{3:3,4:7,5:15}, banana:{3:4,4:8,5:16}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, egorov:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, green_kiosks:{3:11,4:27.5,5:55}, voroshilki:{3:0,4:0,5:0} };
 const FALLBACK_NAMES = ['Ворошило','Зеленков','Серёга_Золото','Клубнички','Мама_Денег','ПивнойБрат','Ярославль'];
 const json = (res, code, data) => { res.writeHead(code, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}); res.end(JSON.stringify(data)); };
 function body(req){ return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e6) reject(new Error('too large'));});req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch(e){reject(e);}});}); }
@@ -115,7 +115,8 @@ const server=http.createServer(async(req,res)=>{
     if(p.balance<bet)return json(res,400,{error:`Не хватает фишек. Нужно ${bet} (${lineBet} × ${activeLines} линий).`});
     p.balance-=bet;room.jackpot+=Math.max(1,Math.floor(bet/5));
     const result=makeSpin(activeLines);
-    // Независимый шанс 1/20 на каждой прокрутке. События независимы, поэтому бонусы могут выпасть и подряд. Если бонус сработал,
+    // Независимый шанс 19/300 на каждой прокрутке (на 5% ниже прежнего 1/15). События независимы,
+    // поэтому бонусы могут выпасть и подряд. Если бонус сработал,
     // гарантированно добавляем минимум три Ворошилки в случайные ячейки.
     const scheduledVoroshilkiBonus = randomInt(VOROSHILO_BONUS_DENOMINATOR) < VOROSHILO_BONUS_NUMERATOR;
     if (scheduledVoroshilkiBonus && !result.jackpot) {
@@ -127,11 +128,16 @@ const server=http.createServer(async(req,res)=>{
     if(result.jackpot){win=room.jackpot;room.jackpot=10000;story='ВОРОШИЛО: «ТАК, ТИХО! БАРАБАНЫ, НЕ ПАДАТЬ! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ЗАШЁЛ ЗА СВОИМ! ДЖЕКПОТ ТВОЙ, ПОКА ЗЕЛЕНКОВ НЕ ВЫЗВАЛ БУХГАЛТЕРА!»';}
     else if(result.wins.length){
       const payableWins=result.wins.filter(w=>w.symbol!=='voroshilki');
-      const totalMult=payableWins.reduce((sum,w)=>sum+(PAYOUTS[w.symbol]?.[w.count]||0),0);
+      const totalMult=payableWins.reduce((sum,w)=>sum+(PAYOUTS[w.symbol]?.[w.count]??0),0);
       win=lineBet*totalMult;
-      story=payableWins.length?`ЛИНИИ ${payableWins.map(w=>w.line).join(', ')}! ${payableWins.map(w=>`${w.count} × ${w.symbol} (×${PAYOUTS[w.symbol][w.count]})`).join(' / ')}. Выплата: +${win} фишек!`:`ВОРОШИЛКИ НА ЛИНИИ! Бонусный шанс уже проверяется…`;
+      const reactions={korotkih:{3:'АЛЁША ВЗЯЛ В ДОЛГ',4:'В ИВАНОВО ТАКИЕ ПРАВИЛА',5:'ДУМАЛ ВСЁ ЗАБЕРУ НА КИЛЬКУ В ТОМАТЕ?'},sagan:{3:'НА БИЛЕТ В БУЙ',4:'КАТЯ ОДОБРИЛА ТВОЙ ВЫИГРЫШ',5:'МЫ С ТОБОЙ СГОНЯЛИ В БУЙ, А ТЫ ПОЛУЧИЛ ХУЙ'}};
+      const penalties=payableWins.reduce((sum,w)=>sum+(w.symbol==='korotkih'&&w.count===3?lineBet:w.symbol==='sagan'&&w.count===5?lineBet*3:0),0);
+      story=payableWins.length?`ЛИНИИ ${payableWins.map(w=>w.line).join(', ')}! ${payableWins.map(w=>reactions[w.symbol]?.[w.count]||`${w.count} × ${w.symbol} (×${PAYOUTS[w.symbol][w.count]})`).join(' / ')}. Выплата: +${win} фишек.${penalties?` Списано из банка ставок: ${penalties} фишек.`:''}`:`ВОРОШИЛКИ НА ЛИНИИ! Бонусный шанс уже проверяется…`;
     } else story='Ни одной активной линии! Барабаны решили, что сегодня ты спонсор Ворошилы.';
-    p.balance+=win;p.spins++;p.onlineAt=Date.now();
+    p.balance+=win;
+    const specialPenalty=result.wins.reduce((sum,w)=>sum+(w.symbol==='korotkih'&&w.count===3?lineBet:w.symbol==='sagan'&&w.count===5?lineBet*3:0),0);
+    if(specialPenalty)p.balance-=specialPenalty;
+    p.spins++;p.onlineAt=Date.now();
     const kioskWins=result.wins.filter(w=>w.symbol==='green_kiosks'&&w.count>=3);
     const egorovWins=result.wins.filter(w=>w.symbol==='egorov'&&w.count>=3);
     const zelenkovWins=result.wins.filter(w=>w.symbol==='zelenkov'&&w.count>=3);

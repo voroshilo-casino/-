@@ -5,9 +5,8 @@
 
 .first-intro{position:fixed;inset:0;z-index:100;background:radial-gradient(circle at 50% 25%,#60331f,#100913 72%);display:grid;place-items:center;padding:18px}.first-intro.hidden{display:none}.first-intro-card{width:min(560px,100%);padding:22px;border:4px solid #e9bd59;border-radius:24px;background:linear-gradient(145deg,#761b2b,#211222);box-shadow:0 0 55px #000;text-align:center}.first-intro-card img{width:min(230px,58vw);height:min(230px,58vw);object-fit:cover;object-position:center 35%;border:4px solid #f3d178;border-radius:20px;box-shadow:0 0 25px #f3d17855}.first-intro-label{color:#ffe5a0;font-weight:1000;letter-spacing:.08em;margin:8px 0}.first-intro-quote{font-size:clamp(20px,4.5vw,29px);font-weight:950;line-height:1.3;color:#fff2c5;margin:16px 0 20px;text-shadow:0 2px 4px #000}.first-intro-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.first-intro-actions .btn{flex:1;min-width:190px}.first-intro-note{font-size:12px;color:#d8c6b3;margin-top:12px}
 
-/* Фон казино из присланного пользователем изображения. Сохраняем пропорции исходника. */
-body{background:#24170f url('/assets/casino-user-bg.jpg') center top/100% auto fixed no-repeat;padding:30vw 14px 14px;position:relative}
-header{display:none}
+/* Точный фон пользователя: оригинальная картинка с ImgBB */
+body{background:#071b38 url('https://i.ibb.co/wFnNTdK0/file-00000000a47c81fdaee28588d6e25662.png') center center/cover fixed no-repeat;padding:14px;position:relative}
 body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#06152d22 0%,#06152d33 72%,#06152d55 100%)}
 .panel,.card{background:linear-gradient(145deg,#075b91ed,#073c69ed 55%,#31134bee);border:3px solid #ffd75b;box-shadow:0 0 0 3px #8b4a12,0 0 22px #ffce3d88,0 14px 40px #0009}
 .machine{background:linear-gradient(145deg,#075c99,#142d69 52%,#78152b);border:5px solid #ffdc62;box-shadow:0 0 0 4px #8a4513,0 0 28px #ffcf43aa,inset 0 0 22px #fff2}
@@ -23,7 +22,7 @@ h1{color:#fff06a;text-shadow:0 3px #8d2509,0 0 12px #ff9e24,0 0 28px #ffe45c}
 .bonus-box,.first-intro-card{background:linear-gradient(145deg,#0870a5,#6d1740 58%,#27123f);border-color:#ffe06a;box-shadow:0 0 40px #ffbd3d66,0 0 55px #000}
 .bonus-modal{background:#03132cdd}
 .vine{box-shadow:inset 0 0 0 4px #8a4a25,0 7px 0 #542615,0 0 18px #ffdf6a66}
-@media(max-width:700px){body{background-attachment:fixed;background-position:center top;background-size:100% auto;padding-top:30vw}}
+@media(max-width:700px){body{background-attachment:scroll;background-position:center top;background-size:auto 100vh}}
 </style></head><body><div class="first-intro hidden" id="firstIntro" role="dialog" aria-modal="true" aria-labelledby="firstIntroTitle">
  <div class="first-intro-card">
   <img src="/assets/voroshilo.jpg" alt="Андрей Даница Ворошило" onerror="this.onerror=null;this.src='/assets/blank.jpg'">
@@ -67,8 +66,8 @@ function playFirstIntro(){
  document.getElementById('firstIntroSkip').addEventListener('click',()=>overlay.classList.add('hidden'));
  document.getElementById('firstIntroListen').addEventListener('click',playFirstIntro);
 })();
-const SYMBOLS=['monkey','banana','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilki'];
-const LABELS={monkey:'Обезьянка',banana:'Бананы',strawberry:'Клубничка',armagnac:'Арманьяк 190 ₽',egorov:'Егоров Максим',gold:'Золото',zelenkov:'Зеленков',green_kiosks:'Зелёные ларьки',voroshilki:'Ворошилки'};
+const SYMBOLS=['monkey','banana','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilki','bin','korotkih','sagan'];
+const LABELS={monkey:'Обезьянка',banana:'Бананы',strawberry:'Клубничка',armagnac:'Арманьяк 190 ₽',egorov:'Егоров Максим',gold:'Золото',zelenkov:'Зеленков',green_kiosks:'Зелёные ларьки',voroshilki:'Ворошилки',bin:'Роман Бин Осипенко',korotkih:'Алёша Коротких',sagan:'Александр Утка Саган'};
 const WIN_REACTIONS=[
  {title:'Ворошило одобряет!',text:'«По касательной — но в правильную сторону».',img:'voroshilo'},
  {title:'Ворошило предупреждал!',text:'«Не суйся». Но сегодня удача на твоей стороне!',img:'voroshilo'},
@@ -150,6 +149,6 @@ $('spin').onclick=()=>{if(busy||!state||!room||!playerId)return;ensureAudio();st
 async function finishSpin(spinBet,spinLines){try{const j=await api(`/api/rooms/${room}/spin`,'POST',{playerId,betPerLine:spinBet,lines:spinLines},12000);lastWins=j.wins||[];buildReels(j.grid);if(j.bonusOffer)highlightBonusVoroshilki(j.grid);setMsg(j.story);showReaction(j.win>0,j.jackpot);render(j.state);}catch(e){setMsg(e.message||'Ошибка прокрутки. Попробуй ещё раз.');}finally{resetSpinUI();refresh();}}
 $('bonus').onclick=async()=>{try{const j=await api(`/api/rooms/${room}/bonus`,'POST',{playerId});render(j.state);setMsg('🎁 Бонус новичка: +250 виртуальных фишек!');showReaction(true);}catch(e){setMsg(e.message);}};
 $('copy').onclick=async()=>{const txt=$('invite').textContent;try{await navigator.clipboard.writeText(txt);$('copy').textContent='Скопировано!';}catch(e){setMsg('Скопируй приглашение вручную: '+txt);}};
-const PAYOUT_LABELS={monkey:'3: ×3 · 4: ×7 · 5: ×15',banana:'3: ×4 · 4: ×8 · 5: ×16',strawberry:'3: ×5 · 4: ×9 · 5: ×18',armagnac:'3: ×7 · 4: ×14 · 5: ×25',egorov:'3: ×6 · 4: ×10 · 5: ×20 + БОНУС ПИВА',gold:'3: ×8 · 4: ×16 · 5: ×30',zelenkov:'3: ×10 · 4: ×25 · 5: ×50',green_kiosks:'3: ×11 · 4: ×27,5 · 5: ×55 + БОНУС',voroshilki:'3+ НА ВСЁМ ПОЛЕ: БОНУС · 5 В РЯД: ДЖЕКПОТ'};$('symbolLegend').innerHTML='<div class="small" style="width:100%;margin:0 0 4px">Множители указаны от ставки на одну линию</div>'+SYMBOLS.map(s=>`<div class="sym"><img src="${img(s)}" alt="" onerror="this.onerror=null;this.src='/assets/blank.jpg'"><span>${LABELS[s]}</span><small>${PAYOUT_LABELS[s]}</small></div>`).join('');updateBetUI();
+const PAYOUT_LABELS={monkey:'3: ×3 · 4: ×7 · 5: ×15',banana:'3: ×4 · 4: ×8 · 5: ×16',strawberry:'3: ×5 · 4: ×9 · 5: ×18',armagnac:'3: ×7 · 4: ×14 · 5: ×25',egorov:'3: ×6 · 4: ×10 · 5: ×20 + БОНУС ПИВА',gold:'3: ×8 · 4: ×16 · 5: ×30',zelenkov:'3: ×10 · 4: ×25 · 5: ×50',green_kiosks:'3: ×11 · 4: ×27,5 · 5: ×55 + БОНУС',bin:'3: ×4 · 4: ×7 · 5: ×14',korotkih:'3: ×0 (−1 ставка) · 4: ×1 · 5: ×25',sagan:'3: ×0,5 · 4: ×2 · 5: ×0 (−3 ставки)',voroshilki:'3+ НА ВСЁМ ПОЛЕ: БОНУС · 5 В РЯД: ДЖЕКПОТ'};$('symbolLegend').innerHTML='<div class="small" style="width:100%;margin:0 0 4px">Множители указаны от ставки на одну линию</div>'+SYMBOLS.map(s=>`<div class="sym"><img src="${img(s)}" alt="" onerror="this.onerror=null;this.src='/assets/blank.jpg'"><span>${LABELS[s]}</span><small>${PAYOUT_LABELS[s]}</small></div>`).join('');updateBetUI();
 const params=new URLSearchParams(location.search),pre=params.get('room');if(pre){$('code').value=pre;$('lobbyMsg').textContent='Введи имя и нажми «Войти по коду».';}
 </script></body></html>
