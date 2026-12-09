@@ -52,7 +52,7 @@ h1{color:#fff06a;text-shadow:0 3px #8d2509,0 0 12px #ff9e24,0 0 28px #ffe45c}
 <div class="withdraw-modal hidden" id="withdrawModal" role="dialog" aria-modal="true" aria-labelledby="withdrawTitle">
  <div class="withdraw-card">
   <h2 id="withdrawTitle">АНДРЕЙ ДАНИЦА</h2>
-  <img src="/assets/danitsa-withdraw.png" alt="Андрей Даница">
+  <img id="withdrawImage" src="/assets/danitsa-withdraw.png" alt="Андрей Даница">
   <div class="withdraw-quote" id="withdrawQuote"></div>
   <button class="btn green" id="withdrawBack" type="button">НАЗАД В КАЗИНО</button>
  </div>
@@ -163,10 +163,30 @@ function resetSpinUI(){if(spinAnimTimer){clearInterval(spinAnimTimer);spinAnimTi
 $('soundToggle').onclick=()=>{setSound(!audioEnabled);if(audioEnabled){ensureAudio();sfx('click');startMusic();}};document.addEventListener('pointerdown',()=>{if(audioEnabled){ensureAudio();startMusic();}},{once:true});
 $('spin').onclick=()=>{if(busy||!state||!room||!playerId)return;ensureAudio();startMusic();sfx('spin');const spinBet=bet,spinLines=activeLines;busy=true;updateBetUI();document.querySelectorAll('.cell').forEach(x=>x.classList.add('spinning'));let ticks=0;spinAnimTimer=setInterval(()=>{try{buildReels(randomGrid());document.querySelectorAll('.cell').forEach(x=>x.classList.add('spinning'));ticks++;if(ticks>=8){clearInterval(spinAnimTimer);spinAnimTimer=null;finishSpin(spinBet,spinLines);}}catch(e){setMsg('Не удалось прокрутить барабаны: '+e.message);resetSpinUI();}},90);};
 async function finishSpin(spinBet,spinLines){try{const j=await api(`/api/rooms/${room}/spin`,'POST',{playerId,betPerLine:spinBet,lines:spinLines},12000);lastWins=j.wins||[];buildReels(j.grid);if(j.bonusOffer)highlightBonusVoroshilki(j.grid);setMsg(j.story);showReaction(j.win>0,j.jackpot);render(j.state);}catch(e){setMsg(e.message||'Ошибка прокрутки. Попробуй ещё раз.');}finally{resetSpinUI();refresh();}}
+const WITHDRAW_LINES=[
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'Ну что, {name}, решил разбогатеть? А кто тебе разрешил отсюда деньги выносить?'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, ты сначала выиграй по-настоящему, а потом уже будешь мне про вывод рассказывать!'},
+ {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, заявка на вывод принята! Рассмотрение займёт от 3 до 300 рабочих лет.'},
+ {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, брат, я бы тебе помог, но сам тут уже давно вывести ничего не могу!'},
+ {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, деньги твои в полной безопасности. Особенно от тебя самого!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, ты что, не понял правила? Казино выигрывает, игрок получает удовольствие!'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, по-братски советую: закрой это окно и сделай вид, что ничего не было.'},
+ {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, твой выигрыш отправлен на проверку. Проверяет лично Антон Зеленков!'},
+ {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, деньги уже почти отправили! Осталось найти человека, который их отправит.'},
+ {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, вывод невозможен. Но ты не расстраивайся, баланс-то красивый!'}
+];
+let lastWithdrawLine=-1;
 function openWithdrawScene(){
  const me=state?.players?.find(p=>p.id===playerId);
  if(!me||me.balance<100000)return;
- $('withdrawQuote').textContent=`Ты, ${me.name}, совсем берега попутал! Квартиру проиграл, теперь фантики выводить собрался? Иди крути дальше!`;
+ let index=Math.floor(Math.random()*WITHDRAW_LINES.length);
+ if(WITHDRAW_LINES.length>1&&index===lastWithdrawLine)index=(index+1+Math.floor(Math.random()*(WITHDRAW_LINES.length-1)))%WITHDRAW_LINES.length;
+ lastWithdrawLine=index;
+ const line=WITHDRAW_LINES[index];
+ $('withdrawTitle').textContent=line.name;
+ $('withdrawImage').src=line.image;
+ $('withdrawImage').alt=line.name;
+ $('withdrawQuote').textContent=line.quote.replaceAll('{name}',me.name);
  $('withdrawModal').classList.remove('hidden');
 }
 function closeWithdrawScene(){ $('withdrawModal').classList.add('hidden'); }
