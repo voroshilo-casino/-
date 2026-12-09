@@ -111,7 +111,7 @@ const LOSE_REACTIONS=[
  {title:'Егоров сохраняет серьёзность',text:'Даже пшеничное нефильтрованное не исправит этот результат.',img:'egorov'},
  {title:'Егоров анализирует проигрыш',text:'Нужен повторный анализ. И, возможно, ещё одна кружка.',img:'egorov'}
 ];
-const $=id=>document.getElementById(id);let room='',playerId='',bet=10,activeLines=5,state=null,busy=false,poll=null,lastWins=[],bonusOpen=false,greenOpen=false,kioskOpen=false,egorovOpen=false,stateRevision=0;const PAYLINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,0,0,1],[1,2,2,2,1]];
+const $=id=>document.getElementById(id);let room='',playerId='',bet=10,activeLines=5,state=null,busy=false,poll=null,lastWins=[],bonusOpen=false,greenOpen=false,kioskOpen=false,egorovOpen=false,stateRevision=0,withdrawPenaltyMode=false,withdrawPenaltyBusy=false;const PAYLINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,0,0,1],[1,2,2,2,1]];
 // Оригинальное ретро-звучание на Web Audio: без внешних файлов и чужих мелодий.
 let audioEnabled=true,audioCtx=null,bgTimer=null,bgStep=0,lastReactionKey='';
 const bgNotes=[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46,523.25,659.25,783.99,1046.5,880,783.99,659.25,587.33];
@@ -164,19 +164,40 @@ $('soundToggle').onclick=()=>{setSound(!audioEnabled);if(audioEnabled){ensureAud
 $('spin').onclick=()=>{if(busy||!state||!room||!playerId)return;ensureAudio();startMusic();sfx('spin');const spinBet=bet,spinLines=activeLines;busy=true;updateBetUI();document.querySelectorAll('.cell').forEach(x=>x.classList.add('spinning'));let ticks=0;spinAnimTimer=setInterval(()=>{try{buildReels(randomGrid());document.querySelectorAll('.cell').forEach(x=>x.classList.add('spinning'));ticks++;if(ticks>=8){clearInterval(spinAnimTimer);spinAnimTimer=null;finishSpin(spinBet,spinLines);}}catch(e){setMsg('Не удалось прокрутить барабаны: '+e.message);resetSpinUI();}},90);};
 async function finishSpin(spinBet,spinLines){try{const j=await api(`/api/rooms/${room}/spin`,'POST',{playerId,betPerLine:spinBet,lines:spinLines},12000);lastWins=j.wins||[];buildReels(j.grid);if(j.bonusOffer)highlightBonusVoroshilki(j.grid);setMsg(j.story);showReaction(j.win>0,j.jackpot);render(j.state);}catch(e){setMsg(e.message||'Ошибка прокрутки. Попробуй ещё раз.');}finally{resetSpinUI();refresh();}}
 const WITHDRAW_LINES=[
- {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'Ну что, {name}, решил разбогатеть? А кто тебе разрешил отсюда деньги выносить?'},
- {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, ты сначала выиграй по-настоящему, а потом уже будешь мне про вывод рассказывать!'},
- {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, заявка на вывод принята! Рассмотрение займёт от 3 до 300 рабочих лет.'},
- {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, брат, я бы тебе помог, но сам тут уже давно вывести ничего не могу!'},
- {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, деньги твои в полной безопасности. Особенно от тебя самого!'},
- {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, ты что, не понял правила? Казино выигрывает, игрок получает удовольствие!'},
- {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, по-братски советую: закрой это окно и сделай вид, что ничего не было.'},
- {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, твой выигрыш отправлен на проверку. Проверяет лично Антон Зеленков!'},
- {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, деньги уже почти отправили! Осталось найти человека, который их отправит.'},
- {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, вывод невозможен. Но ты не расстраивайся, баланс-то красивый!'}
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, ты сначала протрезвей, а потом деньги выводить проси!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, я тебе что, благотворительный фонд? Арманьяк по акции 190 рублей у армян, а ты тут со своими выводами!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, у меня после вчерашней пьянки ноги чернеют, а ты о каких-то деньгах думаешь!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, ты видел мои ноги? Вот и на свой баланс посмотри. Тоже ничего хорошего!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, деньги вывести хочешь? Я бы и сам хотел, но мы тут все в одной лодке!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, наливай лучше! Вывод средств сегодня отменяется!'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, ты дурак? Ты куда собрался деньги выводить?'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, по-братски тебе говорю: забудь эту кнопку. Она здесь для красоты!'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, я тебе сейчас объясню, почему ты ничего не получишь. Хотя нет, сам догадайся!'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, ты ещё и выигрыш забрать хочешь? Совсем совесть потерял?'},
+ {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, заявка одобрена! Осталось получить согласие Ворошило, Даницы и всей пьющей компании.'},
+ {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, твои деньги находятся в надёжном месте. Только мы забыли, где именно!'},
+ {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, вывод временно приостановлен. Причина: очередная пьянка Ворошило.'},
+ {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, бухгалтерия сообщает: денег нет, но вы держитесь!'},
+ {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, кря-кря! Деньги улетели. Хотя нет, они даже не собирались вылетать!'},
+ {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, брат, я бы помог, но у меня самого карманы пустые!'},
+ {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, ты сюда играть пришёл или кассу выносить?'},
+ {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, я проверил твой выигрыш. Теперь он мой. Спасибо за сотрудничество!'},
+ {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, вывод средств невозможен. Зато можешь ещё раз покрутить!'},
+ {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, твой баланс выглядит подозрительно большим. Сейчас исправим!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, ты что, первый день в Ворошило Казино? Здесь даже чернеющие ноги вывести проще, чем деньги!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, Ворошило опять нажрался, Даница опять всё объясняет, а ты со своим выводом пристаёшь!'},
+ {name:'ВОРОШИЛО',image:'/assets/voroshilo.jpg',quote:'{name}, деньги твои видели. Они посмотрели на тебя и решили не возвращаться!'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, сначала найди Ворошило после пьянки, потом поговорим о выводе!'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, у Ворошило ноги чернеют, у Даницы терпение заканчивается, а у тебя ещё и деньги вывести приспичило!'},
+ {name:'МАКСИМ ЕГОРОВ',image:'/assets/egorov.jpg',quote:'{name}, твоя заявка отправлена в армянский ресторан. Там её рассмотрят после коньяка!'},
+ {name:'УТКА САГАН',image:'/assets/sagan.jpg',quote:'{name}, не мешай! У нас тут серьёзная пьянка, а ты со своей финансовой грамотностью!'},
+ {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, твой выигрыш настолько виртуальный, что даже Ворошило его никогда не видел!'},
+ {name:'АНДРЕЙ ДАНИЦА',image:'/assets/danitsa-withdraw.png',quote:'{name}, поздравляем! Ты выиграл право остаться с нами ещё на одну игру!'},
+ {name:'АНТОН ЗЕЛЕНКОВ',image:'/assets/zelenkov.jpg',quote:'{name}, кнопку вывода придумали, чтобы ты чувствовал себя богатым. Работает?'}
 ];
 let lastWithdrawLine=-1;
 function openWithdrawScene(){
+ withdrawPenaltyMode=false;$('withdrawBack').textContent='НАЗАД В КАЗИНО';
  const me=state?.players?.find(p=>p.id===playerId);
  if(!me||me.balance<100000)return;
  let index=Math.floor(Math.random()*WITHDRAW_LINES.length);
@@ -189,7 +210,32 @@ function openWithdrawScene(){
  $('withdrawQuote').textContent=line.quote.replaceAll('{name}',me.name);
  $('withdrawModal').classList.remove('hidden');
 }
-function closeWithdrawScene(){ $('withdrawModal').classList.add('hidden'); }
+const DANITSA_EXIT_LINES=[
+ '{name}, ты серьёзно думал, что отсюда можно просто так выйти? Десять процентов за наглость!',
+ 'Ну что, {name}, вывод средств заказал? Получи! Это тебе за финансовую безграмотность!',
+ '{name}, ты не игрок, ты спонсор нашего казино! Спасибо за десять процентов!',
+ 'Дурак ты, {name}! Хотел забрать выигрыш, а теперь ещё и за выход заплатил!',
+ '{name}, по-братски предупреждал: не нажимай эту кнопку! Теперь иди крути дальше!'
+];
+function finishWithdrawScene(){withdrawPenaltyMode=false;$('withdrawBack').textContent='НАЗАД В КАЗИНО';$('withdrawModal').classList.add('hidden');}
+async function closeWithdrawScene(){
+ if(withdrawPenaltyMode){finishWithdrawScene();return;}
+ if(withdrawPenaltyBusy)return;
+ withdrawPenaltyBusy=true;$('withdrawBack').disabled=true;
+ try{
+  const j=await api(`/api/rooms/${room}/withdraw-fee`,'POST',{playerId});
+  render(j.state);
+  const me=j.state.players.find(p=>p.id===playerId);
+  const quote=DANITSA_EXIT_LINES[Math.floor(Math.random()*DANITSA_EXIT_LINES.length)];
+  $('withdrawTitle').textContent='АНДРЕЙ ДАНИЦА';
+  $('withdrawImage').src='/assets/danitsa-withdraw.png';
+  $('withdrawImage').alt='Андрей Даница';
+  $('withdrawQuote').textContent=`Списано ${fmt(j.fee)} фишек (10% банка). `+quote.replaceAll('{name}',me?.name||'Игрок');
+  $('withdrawBack').textContent='ПОНЯЛ, ДАНИЦА';
+  withdrawPenaltyMode=true;
+ }catch(e){$('withdrawQuote').textContent=e.message;}
+ finally{withdrawPenaltyBusy=false;$('withdrawBack').disabled=false;}
+}
 $('withdraw').onclick=openWithdrawScene;
 $('withdrawBack').onclick=closeWithdrawScene;
 $('bonus').onclick=async()=>{try{const j=await api(`/api/rooms/${room}/bonus`,'POST',{playerId});render(j.state);setMsg('🎁 Бонус новичка: +250 виртуальных фишек!');showReaction(true);}catch(e){setMsg(e.message);}};

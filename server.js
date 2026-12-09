@@ -98,7 +98,7 @@ const server=http.createServer(async(req,res)=>{
    const p={id:randomUUID(),name:cleanName(data.name),balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,onlineAt:Date.now()};room.players.set(p.id,p);rooms.set(code,room);addEvent(room,`${p.name} создал комнату. До 7 игроков!`);
    return json(res,201,{playerId:p.id,state:snapshot(room)});
   }
-  const m=url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)(?:\/(join|spin|bonus|bonus-pick|bonus-choice|bonus-door|green-choice|green-pick|kiosk-pick|egorov-pick))?$/i);
+  const m=url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)(?:\/(join|spin|withdraw-fee|bonus|bonus-pick|bonus-choice|bonus-door|green-choice|green-pick|kiosk-pick|egorov-pick))?$/i);
   if(m){const code=m[1].toUpperCase(),action=m[2],room=roomFor(code);if(!room)return json(res,404,{error:'Комната не найдена. Проверь код.'});
    if(req.method==='GET'&&!action)return json(res,200,{state:snapshot(room)});
    if(req.method==='POST'&&action==='join'){
@@ -106,6 +106,14 @@ const server=http.createServer(async(req,res)=>{
     if(old){old.onlineAt=Date.now();return json(res,200,{playerId:old.id,state:snapshot(room),reconnected:true});}
     if(room.players.size>=7)return json(res,409,{error:'Комната заполнена: максимум 7 игроков.'});
     const p={id:randomUUID(),name,balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,onlineAt:Date.now()};room.players.set(p.id,p);addEvent(room,`${name} присоединился к игре.`);return json(res,201,{playerId:p.id,state:snapshot(room)});
+   }
+   if(req.method==='POST'&&action==='withdraw-fee'){
+    const data=await body(req),p=room.players.get(data.playerId);
+    if(!p)return json(res,403,{error:'Игрок не найден.'});
+    const fee=Math.min(p.balance,Math.floor(p.balance*0.10));
+    p.balance-=fee;
+    addEvent(room,`${p.name} вернулся из окна вывода и заплатил ${fee} фишек за выход (10%).`);
+    return json(res,200,{fee,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='spin'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден. Зайди в комнату заново.'});if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov)return json(res,409,{error:'Сначала заверши бонусный выбор!'});
