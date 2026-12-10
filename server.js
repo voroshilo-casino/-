@@ -59,7 +59,7 @@ function advanceDaily(p,key,amount=1){
  return completed;
 }
 function snapshot(room){
- const players=[...room.players.values()].map(p=>{const daily=ensureDailyAdventure(p);return ({id:p.id,name:p.name,balance:p.balance,spins:p.spins,dailyAdventure:daily,bonusUsed:p.bonusUsed,pendingBonus:!!p.pendingBonus,pendingBonusMode:p.pendingBonus?.mode||null,pendingBonusOpenedCount:p.pendingBonus?.openedCount||0,pendingBonusTotalMultiplier:p.pendingBonus?.totalMultiplier||0,pendingBonusBet:p.pendingBonus?.bet||0,pendingBonusWin:p.pendingBonus?.win||0,pendingBonusRevealed:p.pendingBonus?.revealed||[],pendingGreenRisk:!!p.pendingGreenRisk,pendingGreenRiskMode:p.pendingGreenRisk?.mode||null,pendingKioskBonus:!!p.pendingKioskBonus,pendingKioskMode:p.pendingKioskBonus?.mode||null,pendingKioskRevealed:p.pendingKioskBonus?.revealed||[],pendingEgorov:!!p.pendingEgorov,pendingEgorovBet:p.pendingEgorov?.baseWin||0,pendingRomanBonus:!!p.pendingRomanBonus,pendingApartment:!!p.pendingApartment,pendingApartmentMode:p.pendingApartment?.mode||null,pendingApartmentBase:p.pendingApartment?.baseWin||0,pendingApartmentItem:p.pendingApartment?.item||null,unlockedCharacters:p.unlockedCharacters||['voroshilo'],onlineAt:p.onlineAt});}).sort((a,b)=>b.balance-a.balance);
+ const players=[...room.players.values()].map(p=>{const daily=ensureDailyAdventure(p);return ({id:p.id,name:p.name,balance:p.balance,spins:p.spins,dailyAdventure:daily,bonusUsed:p.bonusUsed,pendingBonus:!!p.pendingBonus,pendingBonusMode:p.pendingBonus?.mode||null,pendingBonusOpenedCount:p.pendingBonus?.openedCount||0,pendingBonusTotalMultiplier:p.pendingBonus?.totalMultiplier||0,pendingBonusBet:p.pendingBonus?.bet||0,pendingBonusWin:p.pendingBonus?.win||0,pendingBonusRevealed:p.pendingBonus?.revealed||[],pendingGreenRisk:!!p.pendingGreenRisk,pendingGreenRiskMode:p.pendingGreenRisk?.mode||null,pendingKioskBonus:!!p.pendingKioskBonus,pendingKioskMode:p.pendingKioskBonus?.mode||null,pendingKioskRevealed:p.pendingKioskBonus?.revealed||[],pendingEgorov:!!p.pendingEgorov,pendingEgorovBet:p.pendingEgorov?.baseWin||0,pendingRomanBonus:!!p.pendingRomanBonus,pendingApartment:!!p.pendingApartment,pendingApartmentMode:p.pendingApartment?.mode||null,pendingApartmentBase:p.pendingApartment?.baseWin||0,pendingApartmentItem:p.pendingApartment?.item||null,apartmentKeys:p.apartmentKeys||0,armagnacCrates:p.armagnacCrates||0,unlockedCharacters:p.unlockedCharacters||['voroshilo'],onlineAt:p.onlineAt});}).sort((a,b)=>b.balance-a.balance);
  return {code:room.code,players,jackpot:room.jackpot,events:room.events.slice(0,15),createdAt:room.createdAt};
 }
 function roomFor(code){return rooms.get(String(code||'').toUpperCase());}
@@ -126,7 +126,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='POST'&&url.pathname==='/api/rooms'){
    const data=await body(req);let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
    const room={code,players:new Map(),jackpot:10000,events:[],createdAt:Date.now()};
-   const p={id:randomUUID(),name:cleanName(data.name),balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingApartment:null,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);rooms.set(code,room);addEvent(room,`${p.name} создал комнату. До 7 игроков!`);
+   const p={id:randomUUID(),name:cleanName(data.name),balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingApartment:null,apartmentKeys:0,armagnacCrates:0,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);rooms.set(code,room);addEvent(room,`${p.name} создал комнату. До 7 игроков!`);
    return json(res,201,{playerId:p.id,state:snapshot(room)});
   }
   const m=url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)(?:\/(join|spin|withdraw-fee|bonus|bonus-pick|bonus-choice|bonus-door|green-choice|green-pick|kiosk-pick|egorov-pick|roman-pick|apartment-start|apartment-item|apartment-door))?$/i);
@@ -136,7 +136,7 @@ const server=http.createServer(async(req,res)=>{
     const data=await body(req),name=cleanName(data.name);let old=[...room.players.values()].find(p=>p.name.toLowerCase()===name.toLowerCase());
     if(old){old.onlineAt=Date.now();return json(res,200,{playerId:old.id,state:snapshot(room),reconnected:true});}
     if(room.players.size>=7)return json(res,409,{error:'Комната заполнена: максимум 7 игроков.'});
-    const p={id:randomUUID(),name,balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingApartment:null,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);addEvent(room,`${name} присоединился к игре.`);return json(res,201,{playerId:p.id,state:snapshot(room)});
+    const p={id:randomUUID(),name,balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingApartment:null,apartmentKeys:0,armagnacCrates:0,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);addEvent(room,`${name} присоединился к игре.`);return json(res,201,{playerId:p.id,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='withdraw-fee'){
     const data=await body(req),p=room.players.get(data.playerId);
@@ -177,6 +177,10 @@ const server=http.createServer(async(req,res)=>{
     const specialPenalty=result.wins.reduce((sum,w)=>sum+(w.symbol==='korotkih'&&w.count===3?lineBet:w.symbol==='sagan'&&w.count===5?lineBet*3:0),0);
     if(specialPenalty)p.balance-=specialPenalty;
     p.spins++;p.onlineAt=Date.now();
+    // Редкий ключ открывает доступ к квартире: 0,5% за прокрутку.
+    let apartmentKeyFound=false,armagnacCrateFound=false;
+    if(!p.pendingApartment && (p.apartmentKeys||0)===0 && randomInt(1000)<5){p.apartmentKeys=(p.apartmentKeys||0)+1;apartmentKeyFound=true;story+=' 🗝️ РЕДКАЯ НАХОДКА! Выпал ключ от квартиры Ворошило. Теперь можно попытать удачу!';addEvent(room,`${p.name} нашёл редкий ключ от квартиры Ворошило.`);}
+    if(randomInt(2000)<2){p.armagnacCrates=(p.armagnacCrates||0)+1;armagnacCrateFound=true;story+=' 📦 РЕДКАЯ НАХОДКА: целый ящик арманьяка! Его можно обменять на вход в квартиру.';addEvent(room,`${p.name} нашёл ящик арманьяка.`);}
     const romanWins=result.wins.filter(w=>w.symbol==='roma'&&w.count>=3);
     const kioskWins=result.wins.filter(w=>w.symbol==='green_kiosks'&&w.count>=3);
     const egorovWins=result.wins.filter(w=>w.symbol==='egorov'&&w.count>=3);
@@ -239,15 +243,20 @@ const server=http.createServer(async(req,res)=>{
     if(dailyCompleted.length){story+=` ЕЖЕДНЕВНОЕ ПРИКЛЮЧЕНИЕ ВЫПОЛНЕНО! ${dailyCompleted.map(q=>`${q.character}: +${q.reward} фишек, +${q.xp} опыта`).join('; ')}.`;for(const q of dailyCompleted)addEvent(room,`${p.name} выполнил задание «${q.title}»: +${q.reward} фишек, +${q.xp} опыта.`);}
     p.onlineAt=Date.now();
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
-    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshilkiCount,kioskBonus:!!p.pendingKioskBonus,romanBonus:!!p.pendingRomanBonus,randomEvent,dailyCompleted,state:snapshot(room)});
+    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshilkiCount,kioskBonus:!!p.pendingKioskBonus,romanBonus:!!p.pendingRomanBonus,randomEvent,dailyCompleted,apartmentKeyFound,armagnacCrateFound,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='apartment-start'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
     if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingApartment)return json(res,409,{error:'Сначала заверши текущий бонус.'});
-    const baseWin=Math.max(10,Math.min(10000,Math.floor(Number(data.baseWin)||50)));if(p.balance<baseWin)return json(res,400,{error:`Для входа в квартиру нужно ${baseWin} фишек.`});p.balance-=baseWin;p.pendingApartment={mode:'items',baseWin,item:null,doors:[{type:'voroshilo',multiplier:4},{type:'danitsa',multiplier:2},{type:'egorov',multiplier:0.7},{type:'zelenkov',multiplier:0.5},{type:'sagan',multiplier:0}],triggeredAt:Date.now()};
+    if((p.apartmentKeys||0)<1)return json(res,403,{error:'Нужен редкий ключ от квартиры Ворошило. Он выпадает примерно в 0,5% прокруток.'});
+    const payment=data.payment==='armagnac'?'armagnac':'coins';
+    if(payment==='armagnac'){if((p.armagnacCrates||0)<1)return json(res,400,{error:'У тебя нет ящика арманьяка. Найди его в редкой находке или заплати 19 000 фишек.'});p.armagnacCrates-=1;}
+    else {if(p.balance<19000)return json(res,400,{error:'Для входа нужно 19 000 фишек или один ящик арманьяка.'});p.balance-=19000;}
+    p.apartmentKeys-=1;
+    const baseWin=Math.max(10,Math.min(10000,Math.floor(Number(data.baseWin)||50)));p.pendingApartment={mode:'items',baseWin,item:null,doors:[{type:'voroshilo',multiplier:4},{type:'danitsa',multiplier:2},{type:'egorov',multiplier:0.7},{type:'zelenkov',multiplier:0.5},{type:'sagan',multiplier:0}],triggeredAt:Date.now()};
     for(let i=p.pendingApartment.doors.length-1;i>0;i--){const j=randomInt(i+1);[p.pendingApartment.doors[i],p.pendingApartment.doors[j]]=[p.pendingApartment.doors[j],p.pendingApartment.doors[i]];}
     const dailyCompleted=advanceDaily(p,'bonus',1);if(dailyCompleted.length)for(const q of dailyCompleted)addEvent(room,`${p.name} выполнил задание «${q.title}»: +${q.reward} фишек, +${q.xp} опыта.`);
-    addEvent(room,`${p.name} заплатил ${baseWin} фишек за вход в квартиру Ворошило.`);return json(res,200,{state:snapshot(room),story:'КВАРТИРА ВОРОШИЛО: «Ищи припасы, потом выбирай дверь. Только ничего не перепутай!»'});
+    addEvent(room,`${p.name} оплатил вход в квартиру Ворошило: ${payment==='coins'?'19 000 фишек':'ящик арманьяка'}.`);return json(res,200,{state:snapshot(room),story:`КВАРТИРА ВОРОШИЛО: «Ищи припасы, потом выбирай дверь. Вход оплачен: ${payment==='coins'?'19 000 фишек':'ящик арманьяка'}!»`});
    }
    if(req.method==='POST'&&action==='apartment-item'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p||!p.pendingApartment)return json(res,400,{error:'Бонус «Квартира Ворошило» не активен.'});
