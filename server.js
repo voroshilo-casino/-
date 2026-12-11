@@ -9,9 +9,9 @@ const SYMBOLS = ['monkey','roma','strawberry','armagnac','egorov','gold','zelenk
 // «Ворошилки» и персонаж «Ворошило» — разные символы с разными бонусами.
 const SYMBOL_POOL = ['voroshilo','voroshilo','monkey','monkey','monkey','monkey','roma','roma','roma','roma','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks','bin','bin','bin','bin','anardovich','anardovich','anardovich','korotkih','korotkih','korotkih','korotkih','sagan','sagan','sagan','sagan']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
 const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
-// Вероятность бонуса снижена на 5% относительно прежних 1/15: 19/300 вместо 20/300.
-const VOROSHILO_BONUS_NUMERATOR = 19;
-const VOROSHILO_BONUS_DENOMINATOR = 300;
+// Вероятность бонуса «Ворошилки»: 8% на каждую прокрутку.
+const VOROSHILO_BONUS_NUMERATOR = 8;
+const VOROSHILO_BONUS_DENOMINATOR = 100;
 function addBonusSymbols(grid) {
  // Случайно выбираем три разные ячейки из всех 15 (любой ряд и барабан).
  const cells = Array.from({length:15}, (_, i) => i);
