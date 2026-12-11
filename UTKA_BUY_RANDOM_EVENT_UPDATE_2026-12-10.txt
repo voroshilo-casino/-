@@ -1,0 +1,8 @@
+UTKA SAGAN RANDOM EVENT UPDATE — 2026-12-10
+- Utka Sagan is strictly negative: never awards or returns chips.
+- Five random bank deductions: 5%, 15%, 30%, 60%, 90% of the player's current balance.
+- Ten rotating humorous lines, each mentioning Buy; the 90% event has its own special line.
+- Deduction is calculated server-side from the current balance and capped at the available balance.
+- Event modal displays the actual deduction and percentage.
+- Existing random event trigger cadence and other characters' events are unchanged.
+Validation: node --check server.js passed.

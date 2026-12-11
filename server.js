@@ -5,10 +5,9 @@ const { randomInt, randomUUID } = require('crypto');
 const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, 'public');
 const rooms = new Map();
-const SYMBOLS = ['monkey','roma','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilki','bin','korotkih','sagan','blank'];
-// Символ «Ворошилки» не участвует в обычной выдаче: он появляется в джекпоте
-// или в отдельном бонусном событии. Персонаж Ворошило — отдельное лицо/реакция.
-const SYMBOL_POOL = ['monkey','monkey','monkey','monkey','roma','roma','roma','roma','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks','bin','bin','bin','bin','korotkih','korotkih','korotkih','korotkih','sagan','sagan','sagan','sagan']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
+const SYMBOLS = ['monkey','roma','strawberry','armagnac','egorov','gold','zelenkov','green_kiosks','voroshilki','voroshilo','bin','korotkih','sagan','blank'];
+// «Ворошилки» и персонаж «Ворошило» — разные символы с разными бонусами.
+const SYMBOL_POOL = ['voroshilo','voroshilo','monkey','monkey','monkey','monkey','roma','roma','roma','roma','strawberry','strawberry','strawberry','strawberry','armagnac','armagnac','armagnac','armagnac','egorov','egorov','egorov','egorov','egorov','egorov','egorov','egorov','gold','gold','gold','gold','zelenkov','zelenkov','zelenkov','zelenkov','green_kiosks','green_kiosks','green_kiosks','bin','bin','bin','bin','korotkih','korotkih','korotkih','korotkih','sagan','sagan','sagan','sagan']; // +7 пустых ячеек: частота обычных совпадений снижена примерно на 18%
 const randomSymbol = () => SYMBOL_POOL[randomInt(SYMBOL_POOL.length)];
 // Вероятность бонуса снижена на 5% относительно прежних 1/15: 19/300 вместо 20/300.
 const VOROSHILO_BONUS_NUMERATOR = 19;
@@ -22,7 +21,7 @@ function addBonusSymbols(grid) {
  }
  for (const index of cells.slice(0, 3)) grid[Math.floor(index / 5)][index % 5] = 'voroshilki';
 }
-const PAYOUTS = { bin:{3:4,4:7,5:14}, korotkih:{3:0,4:1,5:25}, sagan:{3:0.5,4:2,5:0}, monkey:{3:3,4:7,5:15}, roma:{3:0,4:0,5:0}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, egorov:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, green_kiosks:{3:11,4:27.5,5:55}, voroshilki:{3:0,4:0,5:0} };
+const PAYOUTS = { bin:{3:4,4:7,5:14}, korotkih:{3:0,4:1,5:25}, sagan:{3:0.5,4:2,5:0}, monkey:{3:3,4:7,5:15}, roma:{3:0,4:0,5:0}, strawberry:{3:5,4:9,5:18}, armagnac:{3:7,4:14,5:25}, egorov:{3:6,4:10,5:20}, gold:{3:8,4:16,5:30}, zelenkov:{3:10,4:25,5:50}, green_kiosks:{3:11,4:27.5,5:55}, voroshilki:{3:0,4:0,5:0}, voroshilo:{3:0,4:0,5:0} };
 const FALLBACK_NAMES = ['Ворошило','Зеленков','Серёга_Золото','Клубнички','Мама_Денег','ПивнойБрат','Ярославль'];
 const json = (res, code, data) => { res.writeHead(code, {'content-type':'application/json; charset=utf-8','cache-control':'no-store','access-control-allow-origin':'*'}); res.end(JSON.stringify(data)); };
 function body(req){ return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>1e6) reject(new Error('too large'));});req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch(e){reject(e);}});}); }
@@ -59,7 +58,7 @@ function advanceDaily(p,key,amount=1){
  return completed;
 }
 function snapshot(room){
- const players=[...room.players.values()].map(p=>{const daily=ensureDailyAdventure(p);return ({id:p.id,name:p.name,balance:p.balance,spins:p.spins,dailyAdventure:daily,bonusUsed:p.bonusUsed,pendingBonus:!!p.pendingBonus,pendingBonusMode:p.pendingBonus?.mode||null,pendingBonusOpenedCount:p.pendingBonus?.openedCount||0,pendingBonusTotalMultiplier:p.pendingBonus?.totalMultiplier||0,pendingBonusBet:p.pendingBonus?.bet||0,pendingBonusWin:p.pendingBonus?.win||0,pendingBonusRevealed:p.pendingBonus?.revealed||[],pendingGreenRisk:!!p.pendingGreenRisk,pendingGreenRiskMode:p.pendingGreenRisk?.mode||null,pendingKioskBonus:!!p.pendingKioskBonus,pendingKioskMode:p.pendingKioskBonus?.mode||null,pendingKioskRevealed:p.pendingKioskBonus?.revealed||[],pendingEgorov:!!p.pendingEgorov,pendingEgorovBet:p.pendingEgorov?.baseWin||0,pendingRomanBonus:!!p.pendingRomanBonus,pendingApartment:!!p.pendingApartment,pendingApartmentMode:p.pendingApartment?.mode||null,pendingApartmentBase:p.pendingApartment?.baseWin||0,pendingApartmentItem:p.pendingApartment?.item||null,apartmentKeys:p.apartmentKeys||0,armagnacCrates:p.armagnacCrates||0,unlockedCharacters:p.unlockedCharacters||['voroshilo'],onlineAt:p.onlineAt});}).sort((a,b)=>b.balance-a.balance);
+ const players=[...room.players.values()].map(p=>{const daily=ensureDailyAdventure(p);return ({id:p.id,name:p.name,balance:p.balance,spins:p.spins,dailyAdventure:daily,bonusUsed:p.bonusUsed,pendingBonus:!!p.pendingBonus,pendingBonusMode:p.pendingBonus?.mode||null,pendingBonusOpenedCount:p.pendingBonus?.openedCount||0,pendingBonusTotalMultiplier:p.pendingBonus?.totalMultiplier||0,pendingBonusBet:p.pendingBonus?.bet||0,pendingBonusWin:p.pendingBonus?.win||0,pendingBonusRevealed:p.pendingBonus?.revealed||[],pendingGreenRisk:!!p.pendingGreenRisk,pendingGreenRiskMode:p.pendingGreenRisk?.mode||null,pendingKioskBonus:!!p.pendingKioskBonus,pendingKioskMode:p.pendingKioskBonus?.mode||null,pendingKioskRevealed:p.pendingKioskBonus?.revealed||[],pendingEgorov:!!p.pendingEgorov,pendingEgorovBet:p.pendingEgorov?.baseWin||0,pendingRomanBonus:!!p.pendingRomanBonus,pendingVoroshiloBonus:!!p.pendingVoroshiloBonus,pendingApartment:!!p.pendingApartment,pendingApartmentMode:p.pendingApartment?.mode||null,pendingApartmentBase:p.pendingApartment?.baseWin||0,pendingApartmentItem:p.pendingApartment?.item||null,apartmentKeys:p.apartmentKeys||0,armagnacCrates:p.armagnacCrates||0,unlockedCharacters:p.unlockedCharacters||['voroshilo'],onlineAt:p.onlineAt});}).sort((a,b)=>b.balance-a.balance);
  return {code:room.code,players,jackpot:room.jackpot,events:room.events.slice(0,15),createdAt:room.createdAt};
 }
 function roomFor(code){return rooms.get(String(code||'').toUpperCase());}
@@ -126,17 +125,17 @@ const server=http.createServer(async(req,res)=>{
   if(req.method==='POST'&&url.pathname==='/api/rooms'){
    const data=await body(req);let code;do{code=String(randomInt(100000,1000000));}while(rooms.has(code));
    const room={code,players:new Map(),jackpot:10000,events:[],createdAt:Date.now()};
-   const p={id:randomUUID(),name:cleanName(data.name),balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingApartment:null,apartmentKeys:0,armagnacCrates:0,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);rooms.set(code,room);addEvent(room,`${p.name} создал комнату. До 7 игроков!`);
+   const p={id:randomUUID(),name:cleanName(data.name),balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingVoroshiloBonus:null,pendingApartment:null,apartmentKeys:0,armagnacCrates:0,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);rooms.set(code,room);addEvent(room,`${p.name} создал комнату. До 7 игроков!`);
    return json(res,201,{playerId:p.id,state:snapshot(room)});
   }
-  const m=url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)(?:\/(join|spin|withdraw-fee|bonus|bonus-pick|bonus-choice|bonus-door|green-choice|green-pick|kiosk-pick|egorov-pick|roman-pick|apartment-start|apartment-item|apartment-door))?$/i);
+  const m=url.pathname.match(/^\/api\/rooms\/([A-Z0-9]+)(?:\/(join|spin|withdraw-fee|bonus|bonus-pick|bonus-choice|bonus-door|green-choice|green-pick|kiosk-pick|egorov-pick|roman-pick|voroshilo-pick|apartment-start|apartment-item|apartment-door))?$/i);
   if(m){const code=m[1].toUpperCase(),action=m[2],room=roomFor(code);if(!room)return json(res,404,{error:'Комната не найдена. Проверь код.'});
    if(req.method==='GET'&&!action)return json(res,200,{state:snapshot(room)});
    if(req.method==='POST'&&action==='join'){
     const data=await body(req),name=cleanName(data.name);let old=[...room.players.values()].find(p=>p.name.toLowerCase()===name.toLowerCase());
     if(old){old.onlineAt=Date.now();return json(res,200,{playerId:old.id,state:snapshot(room),reconnected:true});}
     if(room.players.size>=7)return json(res,409,{error:'Комната заполнена: максимум 7 игроков.'});
-    const p={id:randomUUID(),name,balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingApartment:null,apartmentKeys:0,armagnacCrates:0,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);addEvent(room,`${name} присоединился к игре.`);return json(res,201,{playerId:p.id,state:snapshot(room)});
+    const p={id:randomUUID(),name,balance:1000,spins:0,bonusUsed:false,pendingBonus:null,pendingGreenRisk:null,pendingKioskBonus:null,pendingEgorov:null,pendingRomanBonus:null,pendingVoroshiloBonus:null,pendingApartment:null,apartmentKeys:0,armagnacCrates:0,unlockedCharacters:['voroshilo'],lastRandomEventSpin:0,onlineAt:Date.now()};room.players.set(p.id,p);addEvent(room,`${name} присоединился к игре.`);return json(res,201,{playerId:p.id,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='withdraw-fee'){
     const data=await body(req),p=room.players.get(data.playerId);
@@ -147,7 +146,7 @@ const server=http.createServer(async(req,res)=>{
     return json(res,200,{fee,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='spin'){
-    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден. Зайди в комнату заново.'});if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingApartment)return json(res,409,{error:'Сначала заверши бонусный выбор!'});
+    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден. Зайди в комнату заново.'});if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingVoroshiloBonus||p.pendingApartment)return json(res,409,{error:'Сначала заверши бонусный выбор!'});
     const activeLines=[1,3,5,7,9].includes(Number(data.lines))?Number(data.lines):5;
     const lineBet=Math.max(1,Math.min(100,Math.floor(Number(data.betPerLine)||10)));
     const bet=lineBet*activeLines;
@@ -166,12 +165,12 @@ const server=http.createServer(async(req,res)=>{
     if(result.wins.some(w=>w.symbol==='voroshilki'&&w.count===5))result.jackpot=true;let win=0,story='';
     if(result.jackpot){win=room.jackpot;room.jackpot=10000;story='ВОРОШИЛО: «ТАК, ТИХО! БАРАБАНЫ, НЕ ПАДАТЬ! ЭТО НЕ ВЫИГРЫШ — ЭТО ВОРОШИЛО ЗАШЁЛ ЗА СВОИМ! ДЖЕКПОТ ТВОЙ, ПОКА ЗЕЛЕНКОВ НЕ ВЫЗВАЛ БУХГАЛТЕРА!»';}
     else if(result.wins.length){
-      const payableWins=result.wins.filter(w=>w.symbol!=='voroshilki'&&w.symbol!=='roma');
+      const payableWins=result.wins.filter(w=>!['voroshilki','roma','voroshilo'].includes(w.symbol));
       const totalMult=payableWins.reduce((sum,w)=>sum+(PAYOUTS[w.symbol]?.[w.count]??0),0);
       win=lineBet*totalMult;
       const reactions={korotkih:{3:'АЛЁША ВЗЯЛ В ДОЛГ',4:'В ИВАНОВО ТАКИЕ ПРАВИЛА',5:'ДУМАЛ ВСЁ ЗАБЕРУ НА КИЛЬКУ В ТОМАТЕ?'},sagan:{3:'НА БИЛЕТ В БУЙ',4:'КАТЯ ОДОБРИЛА ТВОЙ ВЫИГРЫШ',5:'МЫ С ТОБОЙ СГОНЯЛИ В БУЙ, А ТЫ ПОЛУЧИЛ ХУЙ'}};
       const penalties=payableWins.reduce((sum,w)=>sum+(w.symbol==='korotkih'&&w.count===3?lineBet:w.symbol==='sagan'&&w.count===5?lineBet*3:0),0);
-      story=payableWins.length?`ЛИНИИ ${payableWins.map(w=>w.line).join(', ')}! ${payableWins.map(w=>reactions[w.symbol]?.[w.count]||`${w.count} × ${w.symbol} (×${PAYOUTS[w.symbol][w.count]})`).join(' / ')}. Выплата: +${win} фишек.${penalties?` Списано из банка ставок: ${penalties} фишек.`:''}`:`ВОРОШИЛКИ НА ЛИНИИ! Бонусный шанс уже проверяется…`;
+      story=payableWins.length?`ЛИНИИ ${payableWins.map(w=>w.line).join(', ')}! ${payableWins.map(w=>reactions[w.symbol]?.[w.count]||`${w.count} × ${w.symbol} (×${PAYOUTS[w.symbol][w.count]})`).join(' / ')}. Выплата: +${win} фишек.${penalties?` Списано из банка ставок: ${penalties} фишек.`:''}`:result.wins.some(w=>w.symbol==='voroshilo')?'ВОРОШИЛО НА ЛИНИИ! Его карточный бонус проверяется…':'ВОРОШИЛКИ НА ЛИНИИ! Бонусный шанс уже проверяется…';
     } else story='Ни одной активной линии! Барабаны решили, что сегодня ты спонсор Ворошилы.';
     p.balance+=win;
     const specialPenalty=result.wins.reduce((sum,w)=>sum+(w.symbol==='korotkih'&&w.count===3?lineBet:w.symbol==='sagan'&&w.count===5?lineBet*3:0),0);
@@ -181,6 +180,7 @@ const server=http.createServer(async(req,res)=>{
     let apartmentKeyFound=false,armagnacCrateFound=false;
     if(!p.pendingApartment && (p.apartmentKeys||0)===0 && randomInt(1000)<5){p.apartmentKeys=(p.apartmentKeys||0)+1;apartmentKeyFound=true;story+=' 🗝️ РЕДКАЯ НАХОДКА! Выпал ключ от квартиры Ворошило. Теперь можно попытать удачу!';addEvent(room,`${p.name} нашёл редкий ключ от квартиры Ворошило.`);}
     if(randomInt(2000)<2){p.armagnacCrates=(p.armagnacCrates||0)+1;armagnacCrateFound=true;story+=' 📦 РЕДКАЯ НАХОДКА: целый ящик арманьяка! Его можно обменять на вход в квартиру.';addEvent(room,`${p.name} нашёл ящик арманьяка.`);}
+    const voroshiloCount=result.grid.flat().filter(x=>x==='voroshilo').length;
     const romanWins=result.wins.filter(w=>w.symbol==='roma'&&w.count>=3);
     const kioskWins=result.wins.filter(w=>w.symbol==='green_kiosks'&&w.count>=3);
     const egorovWins=result.wins.filter(w=>w.symbol==='egorov'&&w.count>=3);
@@ -189,6 +189,7 @@ const server=http.createServer(async(req,res)=>{
     // Каждый выпавший специальный символ ставит свой бонус в ожидание.
     // Если за одну прокрутку выпало несколько типов, они откроются по очереди.
     let bonusOffer=false;
+    if(voroshiloCount>=3){const voroshiloLineCount=Math.max(0,...result.wins.filter(w=>w.symbol==='voroshilo').map(w=>w.count));const voroshiloMatchMultiplier=voroshiloLineCount>=5?30:voroshiloCount>=4?18:8;p.pendingVoroshiloBonus={bet:lineBet,matchCount:voroshiloCount,lineCount:voroshiloLineCount,matchMultiplier:voroshiloMatchMultiplier,contents:null,triggeredAt:Date.now()};story+=` ВОРОШИЛО ПОЯВИЛСЯ ${voroshiloCount} РАЗА НА БАРАБАНАХ! МНОЖИТЕЛЬ СОВПАДЕНИЯ ×${voroshiloMatchMultiplier}${voroshiloLineCount>=5?' (5 В РЯД)':voroshiloLineCount===4?' (4 В РЯД)':' (3 СОВПАДЕНИЯ)'}! БОНУС «ЧЕТЫРЕ КАРТОЧКИ ВОРОШИЛО» — ВЫБЕРИ ОДНУ!`;}
     if(romanWins.length){p.pendingRomanBonus={bet:lineBet,contents:null,triggeredAt:Date.now()};story+=` РОМА ДРОЧА СЕРБЕНЕНКО ВЫПАЛ ${romanWins.map(w=>w.count).join('/')} РАЗА В РЯД! БОНУС «ОНАНИСТ» — ВЫБЕРИ ОДНУ ИЗ ЧЕТЫРЁХ КАРТ!`;}
     if(voroshilkiCount>=3){
      p.pendingBonus={bet,mode:'choice',triggeredAt:Date.now()};
@@ -212,20 +213,38 @@ const server=http.createServer(async(req,res)=>{
     p.unlockedCharacters ||= ['voroshilo'];
     const unlock=(id)=>{if(!p.unlockedCharacters.includes(id))p.unlockedCharacters.push(id);};
     if(p.pendingRomanBonus)unlock('roma');
+    if(p.pendingVoroshiloBonus)unlock('voroshilo');
     if(p.pendingEgorov||egorovWins.length)unlock('egorov');
     if(p.pendingGreenRisk||zelenkovWins.length)unlock('zelenkov');
     if(p.pendingKioskBonus||kioskWins.length)unlock('tamara');
     if(p.pendingBonus||voroshilkiCount>=3)unlock('voroshilo');
     // Случайное событие: не чаще одного раза за четыре прокрутки и только когда нет активного бонусного выбора.
     let randomEvent=null;
-    const hasPending=!!(p.pendingRomanBonus||p.pendingBonus||p.pendingKioskBonus||p.pendingGreenRisk||p.pendingEgorov||p.pendingApartment);
+    const hasPending=!!(p.pendingRomanBonus||p.pendingVoroshiloBonus||p.pendingBonus||p.pendingKioskBonus||p.pendingGreenRisk||p.pendingEgorov||p.pendingApartment);
     if(!hasPending && p.spins-(p.lastRandomEventSpin||0)>=4 && randomInt(100)<7){
      const events=[
       {id:'voroshilo',title:'ВОРОШИЛО ВМЕШАЛСЯ',image:'/assets/voroshilo.jpg',text:'«По касательной! Держи мелочь и не задавай вопросов!»',reward:lineBet*2,kind:'plus'},
       {id:'danitsa',title:'ДАНИЦА ПРОВЕРЯЕТ БАЛАНС',image:'/assets/danitsa-withdraw.png',text:'«Я всё проверил. Пока оставлю твои фишки при тебе. Но это не точно!»',reward:0,kind:'none'},
       {id:'egorov',title:'ЕГОРОВ ПОДВОЗИТ УДАЧУ',image:'/assets/egorov.jpg',text:'«За правильный подход — небольшая премия!»',reward:lineBet*3,kind:'plus'},
       {id:'zelenkov',title:'ЗЕЛЕНКОВ ПРОВЁЛ РЕВИЗИЮ',image:'/assets/zelenkov.jpg',text:'«Нашёл лишнее. Забираю символическую комиссию!»',reward:-Math.min(p.balance,Math.max(1,lineBet*2)),kind:'minus'},
-      {id:'sagan',title:'УТКА САГАН ПРИЛЕТЕЛА',image:'/assets/sagan.jpg',text:'«Кря-кря! Поймал по дороге немного фишек. Держи!»',reward:lineBet*4,kind:'plus'},
+      ...(()=>{
+       const saganLosses=[5,15,30,60,90];
+       const saganPhrases=[
+        '«Я приехал из Буя, не привёз я ничего. А вот у тебя забрать — это пожалуйста!»',
+        '«В Буе денег нет, зато в твоём банке я кое-что нашёл!»',
+        '«Привет из Буя! Ты тут выиграл? Ну, теперь уже нет!»',
+        '«Я из Буя приехал не с пустыми руками. Хотя нет, теперь ты с пустыми!»',
+        '«В Буе говорят: чужой выигрыш — это наш выигрыш!»',
+        '«Далеко ехал из Буя, хоть что-нибудь с тебя заберу!»',
+        '«У нас в Буе такие богачи долго не ходят. Давай сюда!»',
+        '«Из Буя весточка! Твой баланс передаёт мне привет!»',
+        '«Я в Буе последний рубль оставил, теперь твоя очередь!»',
+        '«Буй не резиновый, а твой банк вполне себе общий!»'
+       ];
+       const percent=saganLosses[randomInt(saganLosses.length)];
+       const text=percent===90?'«Из Буя я приехал не зря — девяносто процентов забираю! Остальное оставь на обратную дорогу!»':saganPhrases[randomInt(saganPhrases.length)];
+       return [{id:'sagan',title:'УТКА САГАН — ПРИВЕТ ИЗ БУЯ',image:'/assets/sagan.jpg',text,reward:-Math.min(p.balance,Math.floor(p.balance*percent/100)),kind:'minus',percent}];
+      })(),
       {id:'tamara',title:'БАБА ТАМАРА ОТКРЫЛА ЛАРЁК',image:'/assets/blank.jpg',text:'«Покупатель, держи сдачу! И заходи ещё!»',reward:lineBet*2,kind:'plus'}
      ];
      const chosen=events[randomInt(events.length)];p.balance+=chosen.reward;unlock(chosen.id);p.lastRandomEventSpin=p.spins;
@@ -238,16 +257,16 @@ const server=http.createServer(async(req,res)=>{
     for(const [symbol,key] of [['zelenkov','symbol_zelenkov'],['sagan','symbol_sagan'],['green_kiosks','symbol_green_kiosks'],['armagnac','symbol_armagnac'],['egorov','symbol_egorov'],['bin','symbol_bin']]){
      const count=result.grid.flat().filter(x=>x===symbol).length;if(count)dailyCompleted.push(...advanceDaily(p,key,count));
     }
-    const dailyBonusTriggered=!!(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingApartment);
+    const dailyBonusTriggered=!!(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingVoroshiloBonus||p.pendingApartment);
     if(dailyBonusTriggered)dailyCompleted.push(...advanceDaily(p,'bonus',1));
     if(dailyCompleted.length){story+=` ЕЖЕДНЕВНОЕ ПРИКЛЮЧЕНИЕ ВЫПОЛНЕНО! ${dailyCompleted.map(q=>`${q.character}: +${q.reward} фишек, +${q.xp} опыта`).join('; ')}.`;for(const q of dailyCompleted)addEvent(room,`${p.name} выполнил задание «${q.title}»: +${q.reward} фишек, +${q.xp} опыта.`);}
     p.onlineAt=Date.now();
     addEvent(room,`${p.name}: ${result.jackpot?'ДЖЕКПОТ!':win?`выигрыш ${win}`:'без выигрыша'} фишек (${activeLines} линий).${bonusOffer?' БОНУСНЫЙ РАУНД!':''}`);
-    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshilkiCount,kioskBonus:!!p.pendingKioskBonus,romanBonus:!!p.pendingRomanBonus,randomEvent,dailyCompleted,apartmentKeyFound,armagnacCrateFound,state:snapshot(room)});
+    return json(res,200,{grid:result.grid,win,jackpot:!!result.jackpot,story,wins:result.wins,lines:activeLines,totalBet:bet,bonusOffer,voroshilkiCount,kioskBonus:!!p.pendingKioskBonus,romanBonus:!!p.pendingRomanBonus,voroshiloBonus:!!p.pendingVoroshiloBonus,randomEvent,dailyCompleted,apartmentKeyFound,armagnacCrateFound,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='apartment-start'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
-    if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingApartment)return json(res,409,{error:'Сначала заверши текущий бонус.'});
+    if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingVoroshiloBonus||p.pendingApartment)return json(res,409,{error:'Сначала заверши текущий бонус.'});
     if((p.apartmentKeys||0)<1)return json(res,403,{error:'Нужен редкий ключ от квартиры Ворошило. Он выпадает примерно в 0,5% прокруток.'});
     const payment=data.payment==='armagnac'?'armagnac':'coins';
     if(payment==='armagnac'){if((p.armagnacCrates||0)<1)return json(res,400,{error:'У тебя нет ящика арманьяка. Найди его в редкой находке или заплати 19 000 фишек.'});p.armagnacCrates-=1;}
@@ -388,6 +407,20 @@ const server=http.createServer(async(req,res)=>{
     p.balance+=finalWin;p.pendingBonus=null;addEvent(room,`${p.name}: четыре коньяка, дверь ${pick+1} — ${outcome.label}; выплата ${finalWin} фишек (из ${base}).`);
     return json(res,200,{picked:pick,outcome:outcome.type,baseWin:base,win:finalWin,story,state:snapshot(room)});
    }
+   if(req.method==='POST'&&action==='voroshilo-pick'){
+    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
+    if(!p.pendingVoroshiloBonus)return json(res,400,{error:'Сейчас нет бонуса Ворошило.'});
+    const pick=Number(data.pick);if(!Number.isInteger(pick)||pick<0||pick>3)return json(res,400,{error:'Выбери одну из четырёх карточек.'});
+    const pending=p.pendingVoroshiloBonus;
+    if(!pending.contents){const contents=[{type:'debt',multiplier:3},{type:'legs',multiplier:0},{type:'bar',multiplier:29},{type:'miracle',multiplier:0}];for(let i=contents.length-1;i>0;i--){const j=randomInt(i+1);[contents[i],contents[j]]=[contents[j],contents[i]];}pending.contents=contents;}
+    const result=pending.contents[pick];p.pendingVoroshiloBonus=null;let win=0,stolen=0,story='';const matchMultiplier=pending.matchMultiplier||8;const effectiveMultiplier=matchMultiplier*result.multiplier;
+    if(result.type==='debt'){win=pending.bet*effectiveMultiplier;p.balance+=win;story=`ВОРОШИЛО: «Обещаю вернуть долг 500 рублей!» Совпадение ×${matchMultiplier} и карточка ×3: итоговый множитель ×${effectiveMultiplier}. Тебе начислено ${win} фишек.`;}
+    else if(result.type==='legs'){story=`ВОРОШИЛО: «Ноги у меня почернели от арманьяка…» Совпадение ×${matchMultiplier}, но карточка обнуляет ставку (×0). Выплаты нет.`;}
+    else if(result.type==='bar'){win=pending.bet*effectiveMultiplier;p.balance+=win;story=`ВОРОШИЛО: «Учительский бар, который я украл!» Совпадение ×${matchMultiplier} и карточка ×29: итоговый множитель ×${effectiveMultiplier}. Тебе начислено ${win} фишек.`;}
+    else{stolen=Math.min(Math.max(0,p.balance),Math.floor(Math.max(0,p.balance)*0.20));p.balance-=stolen;story=`ВОРОШИЛО: «Ты верил в чудо, но чудо только в Вулканах на Ленина!» Карточка обнуляет выигрыш (×0), а Ворошило дополнительно забрал 20% твоего банка: ${stolen} фишек.`;}
+    addEvent(room,`${p.name}: бонус Ворошило, карточка ${pick+1} — ${result.type}, выплата ${win}, изъято ${stolen}.`);
+    return json(res,200,{result:result.type,multiplier:result.multiplier,matchMultiplier,effectiveMultiplier,matchCount:pending.matchCount||3,lineCount:pending.lineCount||0,win,stolen,story,state:snapshot(room)});
+   }
    if(req.method==='POST'&&action==='roman-pick'){
     const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});
     if(!p.pendingRomanBonus)return json(res,400,{error:'Сейчас нет бонуса «Онанист».'});
@@ -423,7 +456,7 @@ const server=http.createServer(async(req,res)=>{
     return json(res,200,{result,won,loss,extra,story,state:snapshot(room)});
    }
    if(req.method==='POST'&&action==='bonus'){
-    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});if(p.bonusUsed)return json(res,400,{error:'Бонус уже использован.'});if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingApartment)return json(res,409,{error:'Сначала заверши текущий бонус.'});p.bonusUsed=true;p.balance+=250;addEvent(room,`${p.name} получил бонус +250 фишек.`);return json(res,200,{state:snapshot(room)});
+    const data=await body(req),p=room.players.get(data.playerId);if(!p)return json(res,403,{error:'Игрок не найден.'});if(p.bonusUsed)return json(res,400,{error:'Бонус уже использован.'});if(p.pendingBonus||p.pendingGreenRisk||p.pendingKioskBonus||p.pendingEgorov||p.pendingRomanBonus||p.pendingVoroshiloBonus||p.pendingApartment)return json(res,409,{error:'Сначала заверши текущий бонус.'});p.bonusUsed=true;p.balance+=250;addEvent(room,`${p.name} получил бонус +250 фишек.`);return json(res,200,{state:snapshot(room)});
    }
   }
   return staticFile(req,res);
