@@ -115,7 +115,7 @@ const LOSE_REACTIONS=[
  {title:'Егоров сохраняет серьёзность',text:'Даже пшеничное нефильтрованное не исправит этот результат.',img:'egorov'},
  {title:'Егоров анализирует проигрыш',text:'Нужен повторный анализ. И, возможно, ещё одна кружка.',img:'egorov'}
 ];
-const $=id=>document.getElementById(id);let room='',playerId='',bet=10,activeLines=5,state=null,busy=false,poll=null,lastWins=[],bonusOpen=false,greenOpen=false,kioskOpen=false,egorovOpen=false,romanOpen=false,voroshiloOpen=false,apartmentOpen=false,dossierOpen=false,eventOpen=false,stateRevision=0,withdrawPenaltyMode=false,withdrawPenaltyBusy=false;const PAYLINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,0,0,1],[1,2,2,2,1]];
+const $=id=>document.getElementById(id);let room='',playerId='',bet=10,activeLines=5,state=null,busy=false,poll=null,lastWins=[],quizOpen=false,quizCurrent=null,bonusOpen=false,greenOpen=false,kioskOpen=false,egorovOpen=false,romanOpen=false,voroshiloOpen=false,apartmentOpen=false,dossierOpen=false,eventOpen=false,stateRevision=0,withdrawPenaltyMode=false,withdrawPenaltyBusy=false;const PAYLINES=[[1,1,1,1,1],[0,0,0,0,0],[2,2,2,2,2],[0,1,2,1,0],[2,1,0,1,2],[0,0,1,2,2],[2,2,1,0,0],[1,0,0,0,1],[1,2,2,2,1]];
 // Оригинальное ретро-звучание на Web Audio: без внешних файлов и чужих мелодий.
 let audioEnabled=true,audioCtx=null,bgTimer=null,bgStep=0,lastReactionKey='';
 const bgNotes=[523.25,659.25,783.99,659.25,587.33,698.46,880,698.46,523.25,659.25,783.99,1046.5,880,783.99,659.25,587.33];
