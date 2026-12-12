@@ -1,8 +1,12 @@
 {
   "name": "voroshilo-casino",
-  "version": "3.0.0",
-  "description": "Ворошило Казино: Вулкан-24, слот 5x3, до 7 игроков, виртуальные фишки",
+  "version": "3.1.0",
+  "description": "Ворошило Казино: Вулкан-24, слот 5x3, до 7 игроков, система персонажей и виртуальные фишки",
   "main": "server.js",
-  "scripts": {"start": "node server.js"},
-  "engines": {"node": ">=18"}
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
 }
